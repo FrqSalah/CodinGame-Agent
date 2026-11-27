@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing farm
 
-> **Status**: in production · **Last updated**: 2026-11-26
+> **Status**: in production · **Last updated**: 2026-11-27
 
 An autonomous loop that keeps improving a bot for the CodinGame multiplayer game
 [Mad Pod Racing](https://www.codingame.com/multiplayer/bot-programming/mad-pod-racing).
@@ -69,11 +69,11 @@ flowchart LR
     K --> S["Real score<br/>rollback if worse"]
 ```
 
-1. **Thinker** (Antigravity, Gemini Flash High): reads the official rules, the engine notes, a
+1. **Thinker** (Antigravity, Gemini 4 Hydrogen XHigh): reads the official rules, the engine notes, a
    strategy sheet, the champion's source and the history of past trials, and writes one idea in
    a short note. A note without an idea or a known target, or over the word limit, is asked
    again once with what is wrong; a second refusal ends the trial (`NOTE_REFUSEE`).
-2. **Coder** (Antigravity, Gemini Flash Medium): applies the note to the C++ bot, in one pass.
+2. **Coder** (Antigravity, Gemini 4 Hydrogen Medium): applies the note to the C++ bot, in one pass.
 3. **Build**: `g++ -std=c++20`; compile errors go back to the coder up to twice.
 4. **Lab**: the farm plays 40 quick games of the candidate against the champion. A fault or a
    win rate below 45 % goes back to the coder as `LAB.md`, so it can fix a bug in its
@@ -131,8 +131,9 @@ every turn, for any bot, without changing it. Locally the engine relay gives the
   the causes of its real losses and how many real games were measured in the last 24 hours.
 
 A trial ends early on an agent failure, a build failure, a fault (crash, timeout or invalid move)
-or a rejection. After 6 trials without a new champion, a **fresh look** agent (Claude Opus, then
-Gemini High) reviews the whole history and writes a new direction for the thinker.
+or a rejection. After 6 trials without a new champion, a **fresh look** agent (Gemini 4 Hydrogen
+XHigh, then Claude Opus) reviews the whole history and writes a new direction for the thinker.
+Each role falls back to Gemini 3.8 Flash when its models are at their limit.
 
 ### Models and fallback
 

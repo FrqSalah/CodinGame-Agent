@@ -1,6 +1,6 @@
 # Mad Pod Racing pipeline — design and state
 
-> **Status**: in production on the VPS · **Last updated**: 2026-11-26
+> **Status**: in production on the VPS · **Last updated**: 2026-11-27
 > This document describes what is built. It takes precedence over every other file in `.Agent/`.
 
 ## 1. What the pipeline does
@@ -280,6 +280,12 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   players to 8 against 8 (64 games per bot instead of 24). The farm used about 150 of the 600
   test games CodinGame allows a day; a confirmation now costs up to 128 and takes over an hour,
   paced by the 15-minute and 1-hour windows (30 and 80 games).
+- **2026-11-27**: all agents move to Gemini 4 Hydrogen, at the user's request: Google's new fast
+  model, which Google reports at 57 % on Terminal-Bench 4.1 against 18.2 % for Gemini 3.8 Flash.
+  Thinker and fresh look on XHigh, its new highest level; coder on Medium. Gemini 3.8 Flash stays
+  in every fallback chain, and Claude Opus 4.6 right after Hydrogen for the fresh look. Gemini 4
+  Carbon, the frontier model, is not offered in the Antigravity CLI on this account. No trial
+  had beaten champion 245 since 2026-11-25 (trials 246 to 268).
 
 ## 12. Still unverified
 
