@@ -1,6 +1,6 @@
 # Mad Pod Racing pipeline — design and state
 
-> **Status**: in production on the VPS · **Last updated**: 2026-11-27
+> **Status**: in production on the VPS · **Last updated**: 2026-11-28
 > This document describes what is built. It takes precedence over every other file in `.Agent/`.
 
 ## 1. What the pipeline does
@@ -286,6 +286,13 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   in every fallback chain, and Claude Opus 4.6 right after Hydrogen for the fresh look. Gemini 4
   Carbon, the frontier model, is not offered in the Antigravity CLI on this account. No trial
   had beaten champion 245 since 2026-11-25 (trials 246 to 268).
+- **2026-11-28**: first benches of former champions. Champion 245 won 72 % against 225, 70 %
+  against 209 and 50 % against 213 locally, though it scored lower than 225 and 213 on the real
+  leaderboard: local strength no longer carries over to real players (our bots play alike),
+  more than candidates going round in circles. The first two trials with Gemini 4 Hydrogen
+  reached the bench: trial 270 (78 / 120 against 77) was kept and scored 41.23 (90th); trial 271
+  (90 / 120 against 78) was lost before its confirmation: 128 test games empty the 1-hour window
+  (80 games), and a confirmation gave up after 16 minutes of waiting. It now waits up to 61.
 
 ## 12. Still unverified
 

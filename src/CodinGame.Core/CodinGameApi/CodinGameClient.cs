@@ -224,8 +224,13 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
         await Task.Delay(wait, ct);
     }
 
-    /// <summary>Longest pause between two test games of the same confirmation (the 15-minute window).</summary>
-    private static readonly TimeSpan MaxPacingWait = TimeSpan.FromMinutes(16);
+    /// <summary>
+    /// Longest pause between two test games of the same confirmation. A confirmation of 128 games
+    /// (8 games against 8 players, for candidate and champion) empties the 1-hour window (80 games),
+    /// not only the 15-minute one: trial 271 was lost on 2026-11-28 when the cap was 16 minutes.
+    /// The longer windows are checked before the confirmation starts (<see cref="TestGameShortfall"/>).
+    /// </summary>
+    private static readonly TimeSpan MaxPacingWait = TimeSpan.FromMinutes(61);
 
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct)
     {
