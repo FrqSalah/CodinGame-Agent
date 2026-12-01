@@ -74,6 +74,15 @@ public class TestGameQuotaTests
     public void Only_a_clear_deficit_against_real_players_rejects(int plus, int minus, bool rejected) =>
         Assert.Equal(rejected, Confirmation.ClearlyWorse(plus, minus, 0.05));
 
+    [Theory]
+    [InlineData(5, 12, true)]   // trial 295: real score down 0.52
+    [InlineData(7, 12, true)]   // trial 291: real score down 0.49
+    [InlineData(6, 8, false)]   // trial 293: real score up 0.20
+    [InlineData(5, 8, false)]   // trial 270: real score up 0.07
+    [InlineData(16, 16, false)] // trial 292: real score up 0.55
+    public void The_threshold_of_2026_12_01_rejects_the_champions_whose_real_score_fell_most(int plus, int minus, bool rejected) =>
+        Assert.Equal(rejected, Confirmation.ClearlyWorse(plus, minus, 0.2));
+
     [Fact]
     public void The_sign_test_counts_the_games_only_one_of_them_wins()
     {

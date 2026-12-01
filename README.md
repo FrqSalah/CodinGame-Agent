@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing farm
 
-> **Status**: in production · **Last updated**: 2026-11-27
+> **Status**: in production · **Last updated**: 2026-12-01
 
 An autonomous loop that keeps improving a bot for the CodinGame multiplayer game
 [Mad Pod Racing](https://www.codingame.com/multiplayer/bot-programming/mad-pod-racing).
@@ -95,8 +95,8 @@ flowchart LR
    champion each play 8 games against 8 real players ranked up to 60 places above us, on the
    exact same maps. The candidate is rejected on a fault, or when it does clearly worse than the
    champion: on the games only one of them wins, a candidate as good would do that badly at most
-   5 % of the time (sign test, `api.confirmation_alpha`). One or two games apart prove nothing
-   on 64 games; the real score has the last word (step 9). Opponents are picked by a fixed rule,
+   20 % of the time (sign test, `api.confirmation_alpha`; 5 % before 2026-12-01). One or two games
+   apart prove nothing on 64 games; the real score has the last word (step 9). Opponents are picked by a fixed rule,
    not by an AI. Real players are the only opponents that do not play like our own bots, so the
    farm spends on them up to 128 of the 600 test games CodinGame allows a day (24 before
    2026-11-26), waiting when a shorter window is used up.

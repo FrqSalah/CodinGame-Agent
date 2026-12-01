@@ -1,6 +1,6 @@
 # Mad Pod Racing pipeline — design and state
 
-> **Status**: in production on the VPS · **Last updated**: 2026-11-28
+> **Status**: in production on the VPS · **Last updated**: 2026-12-01
 > This document describes what is built. It takes precedence over every other file in `.Agent/`.
 
 ## 1. What the pipeline does
@@ -293,6 +293,16 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   reached the bench: trial 270 (78 / 120 against 77) was kept and scored 41.23 (90th); trial 271
   (90 / 120 against 78) was lost before its confirmation: 128 test games empty the 1-hour window
   (80 games), and a confirmation gave up after 16 minutes of waiting. It now waits up to 61.
+- **2026-12-01**: `api.confirmation_alpha` goes from 0.05 to 0.2, approved by the user. Over the 8
+  champions confirmed on 64 games per bot (trials 270 to 295), the margin of the confirmation
+  follows the change of the real score from one champion to the next (correlation 0.81; 0.48 over
+  all 16 confirmed and scored champions, the other 8 on 24 games). The two worst margins, trials
+  291 (+7 / -12, 18 % by chance) and 295 (+5 / -12, 7 %), gave the two largest drops (-0.49 and
+  -0.52) and had passed: 0.05 rejects only a much worse bot. 0.2 would have rejected these two of
+  the 8; trial 295 had replaced the record champion 294 (42.44, 64th). The cost: up to 1 in 5
+  candidates as good as the champion is now rejected at that step. To be reviewed: 8 champions
+  are few, the threshold was picked after seeing them, and the score of one same bot moves by
+  about 0.5.
 
 ## 12. Still unverified
 
