@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing farm
 
-> **Status**: in production · **Last updated**: 2026-12-01
+> **Status**: in production · **Last updated**: 2026-12-05
 
 An autonomous loop that keeps improving a bot for the CodinGame multiplayer game
 [Mad Pod Racing](https://www.codingame.com/multiplayer/bot-programming/mad-pod-racing).
@@ -35,7 +35,8 @@ flowchart TB
     end
 
     LOOP --> CG["CodinGame API<br/>test games, submissions, ranking"]
-    LOOP --> AG["Antigravity CLI<br/>Gemini, Claude models"]
+    LOOP --> AG["Antigravity CLI<br/>Gemini models"]
+    LOOP -. "backup" .-> OR["OpenRouter API<br/>DeepSeek, free models"]
     DEV["Your devices<br/>on the tailnet"] --> TS
     TS --> PAGE
     TS --> ASPIRE
@@ -132,8 +133,9 @@ every turn, for any bot, without changing it. Locally the engine relay gives the
 
 A trial ends early on an agent failure, a build failure, a fault (crash, timeout or invalid move)
 or a rejection. After 6 trials without a new champion, a **fresh look** agent (Gemini 4 Hydrogen
-XHigh, then Claude Opus) reviews the whole history and writes a new direction for the thinker.
-Each role falls back to Gemini 3.8 Flash when its models are at their limit.
+XHigh) reviews the whole history and writes a new direction for the thinker. When Antigravity's
+quota is used up, each role falls back to DeepSeek V4.1 Flash, then to a free model, through
+OpenRouter.
 
 ### Models and fallback
 
@@ -142,7 +144,16 @@ hits its quota or becomes unavailable is set aside for `agents.blocage_minutes`,
 so it survives restarts, and the call moves to the next model. An unfinished answer (cut at the
 output token limit or stopped by the time limit) is asked once more of the same model, then of the
 next one, without blocking the first one. Antigravity's exit code proves nothing: the farm reads its JSON status and checks what
-was actually produced.
+was actually produced. The journal records the model that really answered.
+
+A model written `openrouter:<id>` (or `openrouter:<id>@<effort>` for the reasoning effort) is
+called through the [OpenRouter](https://openrouter.ai) API instead of Antigravity. There is no
+agent then: the farm sends the task and every document in one call, and the model gives back the
+whole file it must write; the farm writes only a file already in the work folder. The API key is
+read by the farm itself (`/opt/codingame-farm/secrets/openrouter_key`, root only), never by the
+agent or bot users. Without a key, or with a refused one, the call fails without setting the
+model aside, so a key added later is used at the next trial. Every call is capped at
+`agents.*.jetons_max` output tokens, reasoning included.
 
 ## Repository layout
 
@@ -194,7 +205,7 @@ default takes the new one (the seed last applied is kept next to the live file,
 
 | Section | Holds |
 | :--- | :--- |
-| `agents` | Tool, model, fallback chain and time limit of each role |
+| `agents` | Tool, model, fallback chain, time limit and output cap (OpenRouter) of each role |
 | `arene` | Engine command, parallelism, time limits, SPRT parameters |
 | `api` | Confirmation (games per opponent, number of real players, rank span, deficit threshold), automatic submission, ranking record interval, rollback threshold and window |
 | `laboratoire` | Coder's lab: quick games, revision threshold, maximum revisions |
@@ -236,7 +247,7 @@ journaled, in the round it was in. Only a trial stopped before its candidate was
 - Optional outside bots for the local bench: published Legend bots (GPL-3) and
   [inoryy/csb-ai-starter](https://github.com/inoryy/csb-ai-starter) (MIT), pinned and built in the
   image, never copied into this repository.
-- Antigravity CLI for the agents, .NET 10, SQLite, .NET Aspire 13.6,
+- Antigravity CLI for the agents, OpenRouter as their backup, .NET 10, SQLite, .NET Aspire 13.6,
   OpenTelemetry Collector Contrib.
 
 ## Roadmap

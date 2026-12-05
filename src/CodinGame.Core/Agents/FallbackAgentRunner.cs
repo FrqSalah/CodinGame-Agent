@@ -24,7 +24,8 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
         AgentResult? last = null;
         foreach (var model in request.Settings.Chain())
         {
-            if (_available.Count > 0 && !_available.Contains(model))
+            // The list comes from Antigravity: an OpenRouter model is never in it.
+            if (_available.Count > 0 && !_available.Contains(model) && !OpenRouterRunner.Handles(model))
             {
                 continue;
             }

@@ -60,6 +60,7 @@ RUN chmod 755 /usr/local/bin/entrypoint /usr/local/bin/login-antigravity
 ENV FARM_DATA=/data \
     FARM_SEED=/app/pipelines \
     CODINGAME_TOKEN_FILE=/run/secrets/codingame_token \
+    OPENROUTER_KEY_FILE=/run/secrets/openrouter_key \
     FARM_AGENT_USER=agent \
     FARM_BOT_USER=bot \
     FARM_AGENT_DBUS=unix:path=/run/agent-dbus/bus \

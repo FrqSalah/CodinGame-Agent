@@ -188,6 +188,18 @@ public sealed class Journal : IDisposable
         Exec($"UPDATE essais SET tokens = tokens + $t, {TokenRoles[role]} = {TokenRoles[role]} + $t WHERE id = $id",
             ("$t", tokens), ("$id", id));
 
+    /// <summary>
+    /// The model that really answered the thinker or the coder: the trial starts with the strongest
+    /// of each chain, and a fallback replaces it here. The fresh look has no column.
+    /// </summary>
+    public void SetTrialModel(long id, string role, string model)
+    {
+        if (role is "penseur" or "codeur")
+        {
+            Exec($"UPDATE essais SET {role} = $m WHERE id = $id", ("$m", model), ("$id", id));
+        }
+    }
+
     /// <summary>Consommation moyenne par rôle sur les derniers essais mesurés par rôle.</summary>
     public (int Trials, double Penseur, double Codeur, double RegardNeuf, double Total) TokenAverages(int last) =>
         Query("""

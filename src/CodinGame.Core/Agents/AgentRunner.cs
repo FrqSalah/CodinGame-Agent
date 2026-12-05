@@ -45,12 +45,27 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
     private readonly string? _agentUser = Environment.GetEnvironmentVariable("FARM_AGENT_USER");
     private readonly string? _agentDbus = Environment.GetEnvironmentVariable("FARM_AGENT_DBUS");
 
+    private const string Instruction = "Read the file TASK.md in this folder and follow its instructions to the letter.";
+
+    /// <summary>
+    /// Largest prompt passed as an argument: Linux refuses an argument over 128 KiB. Beyond this
+    /// margin, the agent reads its files itself (they are always written in its folder).
+    /// </summary>
+    private const int MaxInlinePromptBytes = 120_000;
+
     public async Task<AgentResult> RunAsync(AgentRequest request, CancellationToken ct)
     {
         var minutes = request.Settings.MinutesMax;
+        var prompt = request.Prompt;
+        if (Encoding.UTF8.GetByteCount(prompt) > MaxInlinePromptBytes)
+        {
+            log.LogWarning("Consigne du {Role} trop longue pour être passée directement : l'agent lira ses fichiers", request.Role);
+            prompt = Instruction;
+        }
+
         string[] args =
         [
-            "-p", request.Prompt,
+            "-p", prompt,
             "--model", request.Settings.Modele,
             "--output-format", "json",
             "--mode", "accept-edits",

@@ -1,6 +1,6 @@
 # Mad Pod Racing pipeline — design and state
 
-> **Status**: in production on the VPS · **Last updated**: 2026-12-01
+> **Status**: in production on the VPS · **Last updated**: 2026-12-05
 > This document describes what is built. It takes precedence over every other file in `.Agent/`.
 
 ## 1. What the pipeline does
@@ -60,6 +60,7 @@ real games, real score) decides; the AI proposes.
 | Coder's lab and rollback on the real leaderboard | User, 2026-11-17 |
 | Rollback to the best champion of the last 3 days; bench of the best former champions | User, 2026-11-25 |
 | Everything pushed to the (public) repository is in English | User, 2026-11-16 |
+| OpenRouter as the backup of Antigravity, after its models in each chain | User, 2026-12-05 |
 
 ## 3. Leagues
 
@@ -83,6 +84,7 @@ thanks to `pipelines/mad-pod-racing/silver/Bot.cpp`, reached Legend the same day
 | Ranking loop | `Core/Pipeline/RankingCheck.cs` | Fixed rule withdrawing a champion that scores clearly lower than the previous one |
 | Loss analysis | `Core/Analysis/RaceAnalysis.cs`, `LossReport.cs` | Turns of a real game replayed on the engine, or of a local game from the relay; collisions, pace, cause of a loss; LOSSES.md |
 | Agents | `Core/Agents/AgentRunner.cs`, `FallbackAgentRunner.cs` | `agy -p`; JSON status read (the exit code proves nothing); duration bounded by us; separate `agent` user; model chain with fallback |
+| OpenRouter | `Core/Agents/OpenRouterRunner.cs`, `AgentRouter.cs` | Models `openrouter:<id>[@effort]`: one API call made by the farm, documents in the prompt, the file comes back in the answer; only a file already in the folder is written; key read by the farm only |
 | Trial | `Core/Pipeline/Trial.cs` | Chains the steps of §1 |
 | Farm | `Core/Pipeline/Farm.cs` | Continuous loop, automatic pauses (login, quota, league, configuration), hourly ranking and rollback |
 | Status page | `Core/Report/StatusPage.cs` | Script-free HTML: ranking over time, champion and real scores, trials, agents |
@@ -302,11 +304,29 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   the 8; trial 295 had replaced the record champion 294 (42.44, 64th). The cost: up to 1 in 5
   candidates as good as the champion is now rejected at that step. To be reviewed: 8 champions
   are few, the threshold was picked after seeing them, and the score of one same bot moves by
-  about 0.5.
+  about 0.5. Weaker than it looked: an hour later champion 295 read 42.30 (70th), so its drop was
+  -0.14, not -0.52; the correlation becomes 0.75, and 0.34 without trial 287 (+18 / -6, +1.22),
+  which carries most of it. Champions 301 and 317 then passed (+1 and +1 net); none was rejected.
+- **2026-12-05**: the farm stood still from 2026-12-04 11:20 UTC: the Antigravity account reached
+  its weekly Gemini 4 Hydrogen quota (« Individual quota reached », reset after about 4 days), on
+  all four levels, and Antigravity now offers Hydrogen only (Gemini 3.8 Flash, Claude and GPT-OSS
+  left its list). First quota stop since the move to Hydrogen; users report weekly allowances
+  roughly halved since the 2026-12-01 reset. Approved by the user: OpenRouter becomes the backup.
+  Each chain keeps Hydrogen first, then DeepSeek V4.1 Flash (about $0.02 / $0.20 per million input
+  / output tokens), then a free model (Nemotron 3 Ultra, 1,000 free requests a day once $10 of
+  credit is bought). No agent there: the documents already sent inline to Antigravity go in one
+  call, and a trial needs 3 or 4 calls instead of an agent's many turns (about 250,000 tokens a
+  trial with Antigravity, for 68 KB of documents to the thinker and 38 KB to the coder). A weaker
+  model cannot harm the bot: the duel, the bench and the real games judge its ideas. The journal
+  now records the model that really answered, fallbacks included. The 128 KiB argument limit moves
+  to the Antigravity runner: OpenRouter always gets the full prompt.
 
 ## 12. Still unverified
 
-- What Antigravity returns when the subscription quota is exhausted.
+- The size of the Antigravity quota: Google does not publish it. Measured: about 7.5 million
+  tokens from 2026-12-01 11:00 UTC (7 days before the announced reset) to the stop on 12-04;
+  about 8.7 million in the four days before, without a stop.
+- Whether DeepSeek V4.1 Flash and the free model write notes and bots the judge keeps.
 - How often the lab really changes a candidate, and whether rollbacks happen (first real runs
   pending).
 - The cause thresholds of the loss analysis: initial values, to be set from the first real

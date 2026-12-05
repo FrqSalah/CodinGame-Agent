@@ -6,7 +6,11 @@ namespace CodinGame.Core.Config;
 
 /// <param name="Modele">Le modèle le plus fort, utilisé tant qu'il répond.</param>
 /// <param name="Secours">Les modèles suivants, du plus fort au moins fort, pris quand les précédents sont à leur limite.</param>
-public sealed record AgentRole(string Outil, string Modele, int MinutesMax, IReadOnlyList<string> Secours)
+/// <param name="JetonsMax">
+/// Output cap of a call through OpenRouter (reasoning included): a whole bot file plus the model's
+/// reasoning must fit. Antigravity sets its own.
+/// </param>
+public sealed record AgentRole(string Outil, string Modele, int MinutesMax, IReadOnlyList<string> Secours, int JetonsMax)
 {
     /// <summary>La chaîne complète, du plus fort au moins fort.</summary>
     public IReadOnlyList<string> Chain() => [Modele, .. Secours.Where(s => s != Modele)];
@@ -159,6 +163,7 @@ public sealed record PipelineConfig(
             Check(!string.IsNullOrWhiteSpace(role.Modele), $"agents.{name}.modele", "obligatoire");
             Check(role.MinutesMax is >= 1 and <= 120, $"agents.{name}.minutes_max", "entre 1 et 120");
             Check(role.Secours.All(s => !string.IsNullOrWhiteSpace(s)), $"agents.{name}.secours", "noms de modèles non vides");
+            Check(role.JetonsMax is >= 1_000 and <= 1_000_000, $"agents.{name}.jetons_max", "entre 1 000 et 1 000 000");
         }
 
         Check(!string.IsNullOrWhiteSpace(Arene.Arbitre), "arene.arbitre", "commande du moteur obligatoire");

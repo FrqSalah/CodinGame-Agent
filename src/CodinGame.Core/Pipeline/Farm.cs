@@ -104,9 +104,9 @@ public sealed class Farm(FarmPaths paths, CodinGameClient api, IAgentRunner agen
                 return false;
             }
 
-            // Chaque rôle doit avoir au moins un modèle de sa chaîne proposé par Antigravity.
+            // Chaque rôle doit avoir au moins un modèle de sa chaîne proposé par Antigravity, ou un modèle OpenRouter.
             var unusable = new[] { ("penseur", cfg.Agents.Penseur), ("codeur", cfg.Agents.Codeur), ("regard_neuf", cfg.Agents.RegardNeuf) }
-                .Where(r => status.Models.Count > 0 && !r.Item2.Chain().Any(status.Models.Contains))
+                .Where(r => status.Models.Count > 0 && !r.Item2.Chain().Any(m => status.Models.Contains(m) || OpenRouterRunner.Handles(m)))
                 .Select(r => r.Item1).ToList();
             if (unusable.Count > 0)
             {

@@ -38,7 +38,7 @@ public class FallbackTests
     [Fact]
     public void Chain_starts_with_the_strongest_and_skips_duplicates()
     {
-        var role = new AgentRole("agy", "fort", 20, ["moyen", "fort", "faible"]);
+        var role = new AgentRole("agy", "fort", 20, ["moyen", "fort", "faible"], 65536);
 
         Assert.Equal(["fort", "moyen", "faible"], role.Chain());
     }
@@ -69,12 +69,33 @@ public class FallbackTests
         Assert.Equal(["fort", "fort", "moyen"], inner.Models);
     }
 
-    private static Task<AgentResult> RunAsync(IAgentRunner inner)
+    [Fact]
+    public async Task An_OpenRouter_model_is_tried_though_Antigravity_does_not_offer_it()
+    {
+        // 2026-12-04: Antigravity offered Hydrogen only, at its quota; the older models had left its list.
+        var inner = new ScriptedRunner(Failed("statut ERROR : Individual quota reached. Please upgrade your subscription"), Done())
+        {
+            Offered = ["fort"],
+        };
+
+        var result = await RunAsync(inner, new AgentRole("agy", "fort", 20, ["ancien", "openrouter:deepseek/deepseek-v4.1-flash"], 65536), check: true);
+
+        Assert.True(result.Success);
+        Assert.Equal("openrouter:deepseek/deepseek-v4.1-flash", result.Model);
+        Assert.Equal(["fort", "openrouter:deepseek/deepseek-v4.1-flash"], inner.Models);
+    }
+
+    private static async Task<AgentResult> RunAsync(IAgentRunner inner, AgentRole? role = null, bool check = false)
     {
         var paths = new FarmPaths(Path.Combine(Path.GetTempPath(), $"fallback-{Guid.NewGuid():N}"), ".", "absent-token");
         var runner = new FallbackAgentRunner(inner, paths, NullLogger<FallbackAgentRunner>.Instance);
-        var role = new AgentRole("agy", "fort", 20, ["moyen", "faible"]);
-        return runner.RunAsync(new AgentRequest("penseur", role, ".", "prompt"), TestContext.Current.CancellationToken);
+        if (check)
+        {
+            await runner.CheckAsync(TestContext.Current.CancellationToken);
+        }
+
+        role ??= new AgentRole("agy", "fort", 20, ["moyen", "faible"], 65536);
+        return await runner.RunAsync(new AgentRequest("penseur", role, ".", "prompt"), TestContext.Current.CancellationToken);
     }
 
     private static AgentResult Failed(string error) => new(false, "", error, 1, 0);
@@ -88,13 +109,16 @@ public class FallbackTests
 
         public List<string> Models { get; } = [];
 
+        /// <summary>The models Antigravity says it offers (none: no filtering).</summary>
+        public IReadOnlyList<string> Offered { get; init; } = [];
+
         public Task<AgentResult> RunAsync(AgentRequest request, CancellationToken ct)
         {
             Models.Add(request.Settings.Modele);
             return Task.FromResult(_results.Dequeue());
         }
 
-        public Task<AgentStatus> CheckAsync(CancellationToken ct) => Task.FromResult(new AgentStatus(AgentAvailability.Ready, [], ""));
+        public Task<AgentStatus> CheckAsync(CancellationToken ct) => Task.FromResult(new AgentStatus(AgentAvailability.Ready, Offered, ""));
 
         public Task GrantAsync(string directory, CancellationToken ct) => Task.CompletedTask;
     }

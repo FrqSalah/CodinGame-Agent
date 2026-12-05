@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing pipeline
 
-> **Status**: in production · **Last updated**: 2026-12-01
+> **Status**: in production · **Last updated**: 2026-12-05
 
 An autonomous loop that improves a CodinGame bot (Mad Pod Racing): Antigravity proposes and
 codes, an existing game engine plays candidate against champion, a statistical test decides,
@@ -45,7 +45,9 @@ overview.
    and check what was produced. The agent runs as the `agent` user, in a folder holding only what
    it must read and the file it may modify, and runs no command. Bots (the agents' or other
    players') run as the `bot` user, without access to secrets. Code from elsewhere only runs with
-   the user's approval.
+   the user's approval. A model written `openrouter:<id>` is called by the farm itself through the
+   OpenRouter API (backup of Antigravity, approved on 2026-12-05): no agent, no command, and the
+   key (`/opt/codingame-farm/secrets/openrouter_key`) is never printed, pasted or committed either.
 8. **Never `git reset --hard`**, in code or in deployment.
 9. **Pushing to `main` deploys** to the VPS (after the CI) and interrupts the running trial. Only
    push tested code, and group pushes.

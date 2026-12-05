@@ -7,22 +7,28 @@ namespace CodinGame.Core;
 /// </summary>
 public sealed class FarmPaths
 {
-    public FarmPaths(string dataRoot, string seedRoot, string tokenFile)
+    public FarmPaths(string dataRoot, string seedRoot, string tokenFile, string? openRouterKeyFile = null)
     {
         DataRoot = Path.GetFullPath(dataRoot);
         SeedRoot = Path.GetFullPath(seedRoot);
         TokenFile = tokenFile;
+        OpenRouterKeyFile = openRouterKeyFile ?? Path.Combine(Path.GetDirectoryName(tokenFile) ?? "", "openrouter_key");
     }
 
     public string DataRoot { get; }
     public string SeedRoot { get; }
     public string TokenFile { get; }
 
+    /// <summary>The OpenRouter API key: read by the farm at each call, never by the agent or bot users.</summary>
+    public string OpenRouterKeyFile { get; }
+
     public static FarmPaths FromEnvironment() => new(
         Environment.GetEnvironmentVariable("FARM_DATA") ?? Path.Combine(Environment.CurrentDirectory, "farm-data"),
         Environment.GetEnvironmentVariable("FARM_SEED") ?? Path.Combine(AppContext.BaseDirectory, "pipelines"),
         Environment.GetEnvironmentVariable("CODINGAME_TOKEN_FILE")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "codingame", "token"));
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "codingame", "token"),
+        Environment.GetEnvironmentVariable("OPENROUTER_KEY_FILE")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "openrouter", "key"));
 
     /// <summary>Les pipelines livrées : un dossier par jeu, contenant un <c>pipeline.json</c>.</summary>
     public IEnumerable<string> PipelineNames() =>

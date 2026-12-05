@@ -1,7 +1,7 @@
 # Ferme + dashboard Aspire, sur le VPS. Données et secrets restent sur le VPS, hors image :
 #   /opt/codingame-farm/data            journal, configuration modifiable, essais
 #   /opt/codingame-farm/agent-home      connexion Antigravity (trousseau)
-#   /opt/codingame-farm/secrets/...     token CodinGame, en lecture seule
+#   /opt/codingame-farm/secrets/...     token CodinGame, clé OpenRouter : root seulement, en lecture seule
 # Dashboard (18888) et page de suivi (18890) : écoutent sur le VPS seulement. Accès à distance par
 # le réseau privé Tailscale du compte de l'utilisateur (tailscale serve), jamais exposés sur Internet.
 # Ressources visibles : « farm » (essais, journaux, métriques) et « vps » (état de la machine).
@@ -24,7 +24,7 @@ services:
     volumes:
       - /opt/codingame-farm/data:/data
       - /opt/codingame-farm/agent-home:/home/agent
-      - /opt/codingame-farm/secrets/codingame_token:/run/secrets/codingame_token:ro
+      - /opt/codingame-farm/secrets:/run/secrets:ro
     cpus: 3
     depends_on:
       - dashboard

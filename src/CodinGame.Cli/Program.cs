@@ -42,8 +42,12 @@ builder.Services.AddSingleton(sp => new CodinGameClient(
     sp.GetRequiredService<FarmPaths>().TokenFile,
     sp.GetRequiredService<ILogger<CodinGameClient>>()));
 builder.Services.AddSingleton<AntigravityRunner>();
+builder.Services.AddSingleton(sp => new OpenRouterRunner(
+    new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, // bounded per call by agents.*.minutes_max
+    sp.GetRequiredService<FarmPaths>().OpenRouterKeyFile,
+    sp.GetRequiredService<ILogger<OpenRouterRunner>>()));
 builder.Services.AddSingleton<IAgentRunner>(sp => new FallbackAgentRunner(
-    sp.GetRequiredService<AntigravityRunner>(),
+    new AgentRouter(sp.GetRequiredService<AntigravityRunner>(), sp.GetRequiredService<OpenRouterRunner>()),
     sp.GetRequiredService<FarmPaths>(),
     sp.GetRequiredService<ILogger<FallbackAgentRunner>>()));
 builder.Services.AddSingleton<Farm>();

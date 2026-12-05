@@ -34,14 +34,6 @@ public sealed record GivenCandidate(string Source, string Idea, string Note);
 /// </summary>
 public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner agents, ILogger log)
 {
-    private const string Instruction = "Read the file TASK.md in this folder and follow its instructions to the letter.";
-
-    /// <summary>
-    /// Taille maximale d'une consigne passée en argument. Linux refuse un argument de plus de
-    /// 128 Kio : au-delà de cette marge, l'agent lit ses fichiers lui-même, comme avant.
-    /// </summary>
-    private const int MaxInlinePromptBytes = 120_000;
-
     /// <param name="rejudge">
     /// Numéro d'un essai dont le candidat est rejugé tel quel (duel, confirmation, promotion),
     /// sans repasser par le penseur ni le codeur. Le rejugement est un nouvel essai du journal.
@@ -159,8 +151,9 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
             ("NOTE.md", note),
             ("ENGINE.md", engine),
             (botFile, championSource));
-        var code = await agents.RunAsync(new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, codePrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes)), ct);
-        journal.AddTrialTokens(id, "codeur", code.Tokens);
+        var codeRequest = new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, codePrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes));
+        var code = await agents.RunAsync(codeRequest, ct);
+        Record(id, codeRequest, code);
         var candidate = ReadOrEmpty(Path.Combine(codeDir, botFile));
         if (!code.Success)
         {
@@ -184,8 +177,9 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
                 ("ENGINE.md", engine),
                 (botFile, candidate),
                 ("ERRORS.md", Clip(build.Errors, 6000)));
-            var fix = await agents.RunAsync(new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, fixPrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes)), ct);
-            journal.AddTrialTokens(id, "codeur", fix.Tokens);
+            var fixRequest = new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, fixPrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes));
+            var fix = await agents.RunAsync(fixRequest, ct);
+            Record(id, fixRequest, fix);
             candidate = ReadOrEmpty(Path.Combine(codeDir, botFile));
             build = await ctx.Builder.BuildAsync(candidate, ct);
         }
@@ -218,8 +212,9 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
                 ("ENGINE.md", engine),
                 (botFile, candidate),
                 ("LAB.md", LabReport(outcome, rate, LossReport.Comparison(measures))));
-            var revision = await agents.RunAsync(new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, revisePrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes)), ct);
-            journal.AddTrialTokens(id, "codeur", revision.Tokens);
+            var revisionRequest = new AgentRequest("codeur", cfg.Agents.Codeur, codeDir, revisePrompt, TimeSpan.FromMinutes(cfg.Agents.BlocageMinutes));
+            var revision = await agents.RunAsync(revisionRequest, ct);
+            Record(id, revisionRequest, revision);
             var revised = ReadOrEmpty(Path.Combine(codeDir, botFile));
             if (!revision.Success || string.IsNullOrWhiteSpace(revised) || Normalize(revised) == Normalize(candidate))
             {
@@ -644,14 +639,14 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     private async Task<AgentResult> AskAsync(long id, AgentRequest request, CancellationToken ct)
     {
         var result = await agents.RunAsync(request, ct);
-        ctx.Journal.AddTrialTokens(id, request.Role, result.Tokens);
+        Record(id, request, result);
         for (var retry = 0; retry < ctx.Config.Boucle.RelancesReponseVide
              && result.Success && string.IsNullOrWhiteSpace(result.Response); retry++)
         {
             log.LogWarning("Essai {Essai} : réponse vide du {Role}, relance {N} — sortie de l'outil : {Diagnostic}",
                 id, request.Role, retry + 1, result.Diagnostic);
             result = await agents.RunAsync(request, ct);
-            ctx.Journal.AddTrialTokens(id, request.Role, result.Tokens);
+            Record(id, request, result);
         }
 
         if (result.Success && string.IsNullOrWhiteSpace(result.Response))
@@ -666,7 +661,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     /// Prépare le dossier de l'agent et renvoie sa consigne. Les documents sont recopiés dans la
     /// consigne elle-même : chaque lecture de fichier par l'agent renverrait tout le contexte au
     /// modèle, et une lecture hors du dossier ferait échouer le run. Les fichiers restent écrits
-    /// dans le dossier, pour l'audit et pour les consignes trop longues.
+    /// dans le dossier, pour l'audit et pour les consignes trop longues (Antigravity les lit alors).
     /// </summary>
     private async Task<string> WriteWorkspaceAsync(string dir, string role, CancellationToken ct, params (string Name, string Content)[] files)
     {
@@ -691,14 +686,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
             prompt.Append("## ").Append(name).Append("\n\n````\n").Append(content.TrimEnd()).Append("\n````\n\n");
         }
 
-        var inline = prompt.ToString();
-        if (Encoding.UTF8.GetByteCount(inline) <= MaxInlinePromptBytes)
-        {
-            return inline;
-        }
-
-        log.LogWarning("Consigne du {Role} trop longue pour être passée directement : l'agent lira ses fichiers", role);
-        return Instruction;
+        return prompt.ToString();
     }
 
     /// <summary>Résumé du journal donné aux agents : les derniers essais, puis toutes les idées déjà jetées.</summary>
@@ -870,7 +858,20 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         + string.Concat(problems.Select(p => $"- {p.TrimEnd('.')}.\n"))
         + "\nWrite the note again, in the format of the task and nothing else.\n";
 
-    private static string Label(Config.AgentRole r) => $"{r.Outil}/{r.Modele}";
+    private static string Label(Config.AgentRole r) => Label(r, r.Modele);
+
+    /// <summary>An OpenRouter model names its tool itself; an Antigravity one is prefixed with it.</summary>
+    private static string Label(Config.AgentRole r, string model) => OpenRouterRunner.Handles(model) ? model : $"{r.Outil}/{model}";
+
+    /// <summary>Tokens of an agent call, and the model that really answered (a fallback, maybe).</summary>
+    private void Record(long id, AgentRequest request, AgentResult result)
+    {
+        ctx.Journal.AddTrialTokens(id, request.Role, result.Tokens);
+        if (result.Success && result.Model is { } model)
+        {
+            ctx.Journal.SetTrialModel(id, request.Role, Label(request.Settings, model));
+        }
+    }
 
     private static string ReadOrEmpty(string path) => File.Exists(path) ? File.ReadAllText(path) : "";
 
