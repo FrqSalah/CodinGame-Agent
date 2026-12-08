@@ -36,7 +36,7 @@ flowchart TB
 
     LOOP --> CG["CodinGame API<br/>test games, submissions, ranking"]
     LOOP --> AG["Antigravity CLI<br/>Gemini models"]
-    LOOP -. "backup" .-> OR["OpenRouter API<br/>DeepSeek"]
+    LOOP -. "backup" .-> OR["OpenRouter API<br/>Muse Ember, DeepSeek"]
     DEV["Your devices<br/>on the tailnet"] --> TS
     TS --> PAGE
     TS --> ASPIRE
@@ -134,8 +134,10 @@ every turn, for any bot, without changing it. Locally the engine relay gives the
 A trial ends early on an agent failure, a build failure, a fault (crash, timeout or invalid move)
 or a rejection. After 6 trials without a new champion, a **fresh look** agent (Gemini 4 Hydrogen
 XHigh) reviews the whole history and writes a new direction for the thinker. When Antigravity's
-quota is used up, each role falls back to DeepSeek V4.1 Flash through OpenRouter (about $0.04 a
-trial). When no model of a chain is available, the farm waits rather than run a weaker one.
+quota is used up, each role falls back through OpenRouter to Meta's Muse Ember 1.1 (free), then to
+DeepSeek V4.1 Flash (about $0.04 a trial). The backups are chosen by strength, not price: a free
+model too weak to write a working bot is left out, and when no model of a chain is available the
+farm waits rather than run one.
 
 ### Models and fallback
 

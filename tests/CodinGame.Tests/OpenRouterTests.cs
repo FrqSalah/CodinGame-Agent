@@ -12,6 +12,7 @@ public class OpenRouterTests
     [InlineData("openrouter:deepseek/deepseek-v4.1-flash-1017", "deepseek/deepseek-v4.1-flash-1017", null)]
     [InlineData("openrouter:deepseek/deepseek-v4.1-flash-1017@max", "deepseek/deepseek-v4.1-flash-1017", "max")]
     [InlineData("openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3-ultra-550b-a55b:free", null)]
+    [InlineData("openrouter:meta/muse-ember-1.1:free@max", "meta/muse-ember-1.1:free", "max")]
     public void A_chain_entry_names_the_model_and_maybe_its_effort(string entry, string id, string? effort)
     {
         Assert.True(OpenRouterRunner.Handles(entry));

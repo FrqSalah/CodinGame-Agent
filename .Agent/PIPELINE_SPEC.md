@@ -61,7 +61,7 @@ real games, real score) decides; the AI proposes.
 | Rollback to the best champion of the last 3 days; bench of the best former champions | User, 2026-11-25 |
 | Everything pushed to the (public) repository is in English | User, 2026-11-16 |
 | OpenRouter as the backup of Antigravity, after its models in each chain | User, 2026-12-05 |
-| No free model in the chains; a provider error is asked again once | User, 2026-12-08 |
+| A provider error is asked again once; backups chosen by strength, free or not (Muse Ember 1.1 before DeepSeek) | User, 2026-12-08 |
 
 ## 3. Leagues
 
@@ -330,7 +330,14 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   games, often with code that did not build. Approved by the user: a provider error (a 5xx, or an
   error inside a 2xx answer) is asked once more of the same model before it is set aside; the free
   model leaves the chains, so with no model left the farm waits. The log line "modèle de secours
-  utilisé" now appears only when the backup model succeeded.
+  utilisé" now appears only when the backup model succeeded. The same day, at the user's request,
+  the strongest of the 15 free OpenRouter models was looked for. On the Artificial Analysis
+  Intelligence Index: Gemini 4 Hydrogen XHigh 54, Meta Muse Ember 1.1 (Max) 41, DeepSeek V4.1
+  Flash (Max) 32, Nemotron 3.5 Super VL 14, Nemotron 3 Ultra 12, Gemma 4 and the rest 6 or less.
+  Muse Ember 1.1, free on OpenRouter since 2026-12-08 (served by Meta and Google, 1M context, about
+  3 times faster than DeepSeek per task), goes between Hydrogen and DeepSeek in the three chains,
+  at Max effort for the thinker and the fresh look. Being free, it may stop at any time: the chain
+  then moves on to DeepSeek. As with any free model, its providers may keep the prompts.
 
 ## 12. Still unverified
 
@@ -339,6 +346,8 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   about 8.7 million in the four days before, without a stop.
 - How DeepSeek V4.1 Flash compares with Hydrogen: 1 champion in 16 trials (435), against 2 in the
   24 Hydrogen trials since 2026-12-05 (401, 417); too few to tell.
+- Whether Muse Ember 1.1 writes notes and bots the judge keeps, and whether its Max effort is
+  accepted through OpenRouter.
 - How often the lab really changes a candidate, and whether rollbacks happen (first real runs
   pending).
 - The cause thresholds of the loss analysis: initial values, to be set from the first real

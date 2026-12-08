@@ -7,9 +7,9 @@
     "compilation": "g++ -std=c++20 -o {sortie} {source} -lm -lpthread"
   },
   "agents": {
-    "penseur": { "outil": "agy", "modele": "gemini-4-hydrogen-xhigh", "secours": ["gemini-4-hydrogen-high", "openrouter:deepseek/deepseek-v4.1-flash-1017@max"], "minutes_max": 20, "jetons_max": 65536 },
-    "codeur": { "outil": "agy", "modele": "gemini-4-hydrogen-medium", "secours": ["openrouter:deepseek/deepseek-v4.1-flash-1017"], "minutes_max": 20, "jetons_max": 65536 },
-    "regard_neuf": { "outil": "agy", "modele": "gemini-4-hydrogen-xhigh", "secours": ["gemini-4-hydrogen-high", "openrouter:deepseek/deepseek-v4.1-flash-1017@max"], "minutes_max": 20, "jetons_max": 65536 },
+    "penseur": { "outil": "agy", "modele": "gemini-4-hydrogen-xhigh", "secours": ["gemini-4-hydrogen-high", "openrouter:meta/muse-ember-1.1:free@max", "openrouter:deepseek/deepseek-v4.1-flash-1017@max"], "minutes_max": 20, "jetons_max": 65536 },
+    "codeur": { "outil": "agy", "modele": "gemini-4-hydrogen-medium", "secours": ["openrouter:meta/muse-ember-1.1:free", "openrouter:deepseek/deepseek-v4.1-flash-1017"], "minutes_max": 20, "jetons_max": 65536 },
+    "regard_neuf": { "outil": "agy", "modele": "gemini-4-hydrogen-xhigh", "secours": ["gemini-4-hydrogen-high", "openrouter:meta/muse-ember-1.1:free@max", "openrouter:deepseek/deepseek-v4.1-flash-1017@max"], "minutes_max": 20, "jetons_max": 65536 },
     "blocage_minutes": 300
   },
   "arene": {
