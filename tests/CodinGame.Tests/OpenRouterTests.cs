@@ -26,14 +26,25 @@ public class OpenRouterTests
     [InlineData(HttpStatusCode.PaymentRequired, """{"error":{"code":402,"message":"Insufficient credits"}}""")]
     [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"message":"Rate limit exceeded: free-models-per-day"}}""")]
     [InlineData(HttpStatusCode.NotFound, """{"error":{"code":404,"message":"No endpoints found matching your data policy"}}""")]
-    [InlineData(HttpStatusCode.BadGateway, "<html>bad gateway</html>")]
-    [InlineData(HttpStatusCode.OK, """{"error":{"code":502,"message":"Provider returned error"}}""")]
-    [InlineData(HttpStatusCode.OK, """{"choices":[{"finish_reason":"error","message":{"content":"half"}}]}""")]
-    public void A_refusal_or_a_limit_moves_the_chain_to_its_next_model(HttpStatusCode status, string body)
+    public void A_refusal_or_a_limit_moves_the_chain_to_its_next_model_at_once(HttpStatusCode status, string body)
     {
         var outcome = OpenRouterRunner.Read(status, body);
 
-        Assert.NotNull(outcome.Error);
+        Assert.True(FallbackAgentRunner.IsExhausted(outcome.Error), outcome.Error);
+        Assert.False(FallbackAgentRunner.IsTransient(outcome.Error), outcome.Error);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway, "<html>bad gateway</html>")]
+    [InlineData(HttpStatusCode.OK, """{"error":{"code":502,"message":"Provider returned error"}}""")]
+    [InlineData(HttpStatusCode.OK, """{"choices":[{"finish_reason":"error","message":{"content":"half"}}]}""")]
+    // Real answer of OpenRouter, 2026-12-08, that set DeepSeek aside for 5 hours.
+    [InlineData(HttpStatusCode.OK, """{"error":{"code":502,"message":"Upstream error from Reka: Something wrong happened during your request! Please retry."}}""")]
+    public void A_provider_error_is_asked_again_before_the_model_is_set_aside(HttpStatusCode status, string body)
+    {
+        var outcome = OpenRouterRunner.Read(status, body);
+
+        Assert.True(FallbackAgentRunner.IsTransient(outcome.Error), outcome.Error);
         Assert.True(FallbackAgentRunner.IsExhausted(outcome.Error), outcome.Error);
     }
 

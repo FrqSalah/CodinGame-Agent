@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing farm
 
-> **Status**: in production · **Last updated**: 2026-12-05
+> **Status**: in production · **Last updated**: 2026-12-08
 
 An autonomous loop that keeps improving a bot for the CodinGame multiplayer game
 [Mad Pod Racing](https://www.codingame.com/multiplayer/bot-programming/mad-pod-racing).
@@ -36,7 +36,7 @@ flowchart TB
 
     LOOP --> CG["CodinGame API<br/>test games, submissions, ranking"]
     LOOP --> AG["Antigravity CLI<br/>Gemini models"]
-    LOOP -. "backup" .-> OR["OpenRouter API<br/>DeepSeek, free models"]
+    LOOP -. "backup" .-> OR["OpenRouter API<br/>DeepSeek"]
     DEV["Your devices<br/>on the tailnet"] --> TS
     TS --> PAGE
     TS --> ASPIRE
@@ -134,8 +134,8 @@ every turn, for any bot, without changing it. Locally the engine relay gives the
 A trial ends early on an agent failure, a build failure, a fault (crash, timeout or invalid move)
 or a rejection. After 6 trials without a new champion, a **fresh look** agent (Gemini 4 Hydrogen
 XHigh) reviews the whole history and writes a new direction for the thinker. When Antigravity's
-quota is used up, each role falls back to DeepSeek V4.1 Flash, then to a free model, through
-OpenRouter.
+quota is used up, each role falls back to DeepSeek V4.1 Flash through OpenRouter (about $0.04 a
+trial). When no model of a chain is available, the farm waits rather than run a weaker one.
 
 ### Models and fallback
 
@@ -143,8 +143,10 @@ Each role uses the strongest model of its chain first (`modele`, then `secours`)
 hits its quota or becomes unavailable is set aside for `agents.blocage_minutes`, recorded on disk
 so it survives restarts, and the call moves to the next model. An unfinished answer (cut at the
 output token limit or stopped by the time limit) is asked once more of the same model, then of the
-next one, without blocking the first one. Antigravity's exit code proves nothing: the farm reads its JSON status and checks what
-was actually produced. The journal records the model that really answered.
+next one, without blocking the first one. A provider error (an OpenRouter server error, or an error
+inside its answer) is asked once more of the same model before the model is set aside.
+Antigravity's exit code proves nothing: the farm reads its JSON status and checks what was
+actually produced. The journal records the model that really answered.
 
 A model written `openrouter:<id>` (or `openrouter:<id>@<effort>` for the reasoning effort) is
 called through the [OpenRouter](https://openrouter.ai) API instead of Antigravity. There is no

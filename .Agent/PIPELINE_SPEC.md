@@ -1,6 +1,6 @@
 # Mad Pod Racing pipeline — design and state
 
-> **Status**: in production on the VPS · **Last updated**: 2026-12-05
+> **Status**: in production on the VPS · **Last updated**: 2026-12-08
 > This document describes what is built. It takes precedence over every other file in `.Agent/`.
 
 ## 1. What the pipeline does
@@ -61,6 +61,7 @@ real games, real score) decides; the AI proposes.
 | Rollback to the best champion of the last 3 days; bench of the best former champions | User, 2026-11-25 |
 | Everything pushed to the (public) repository is in English | User, 2026-11-16 |
 | OpenRouter as the backup of Antigravity, after its models in each chain | User, 2026-12-05 |
+| No free model in the chains; a provider error is asked again once | User, 2026-12-08 |
 
 ## 3. Leagues
 
@@ -320,13 +321,24 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   model cannot harm the bot: the duel, the bench and the real games judge its ideas. The journal
   now records the model that really answered, fallbacks included. The 128 KiB argument limit moves
   to the Antigravity runner: OpenRouter always gets the full prompt.
+- **2026-12-08**: Hydrogen came back on 2026-12-05 at 23:46 UTC, long before the expected reset,
+  and ran out again on 2026-12-07 at about 15:40 UTC. The key was added on 12-06; a test trial with
+  DeepSeek first (407) wrote its note and a bot that built and played (rejected, 200 / 203).
+  DeepSeek then ran trials 422 to 436 alone and trial 435 became champion (43.53, 72nd); 16 trials
+  cost $0.63, about $0.04 each. On 12-08 at 16:05 two upstream errors (inside a 200 answer) set
+  DeepSeek aside for 5 hours, and the free model took over: trials 437 to 439 lost all 25 lab
+  games, often with code that did not build. Approved by the user: a provider error (a 5xx, or an
+  error inside a 2xx answer) is asked once more of the same model before it is set aside; the free
+  model leaves the chains, so with no model left the farm waits. The log line "modèle de secours
+  utilisé" now appears only when the backup model succeeded.
 
 ## 12. Still unverified
 
 - The size of the Antigravity quota: Google does not publish it. Measured: about 7.5 million
   tokens from 2026-12-01 11:00 UTC (7 days before the announced reset) to the stop on 12-04;
   about 8.7 million in the four days before, without a stop.
-- Whether DeepSeek V4.1 Flash and the free model write notes and bots the judge keeps.
+- How DeepSeek V4.1 Flash compares with Hydrogen: 1 champion in 16 trials (435), against 2 in the
+  24 Hydrogen trials since 2026-12-05 (401, 417); too few to tell.
 - How often the lab really changes a candidate, and whether rollbacks happen (first real runs
   pending).
 - The cause thresholds of the loss analysis: initial values, to be set from the first real

@@ -10,6 +10,7 @@ namespace CodinGame.Core.Agents;
 /// restarts, and the call moves at once to the next model; after that time the strongest is tried
 /// again. An unfinished answer (cut at the output token limit, or stopped by the time limit) is
 /// asked once more of the same model, then of the next one, without setting the model aside.
+/// A passing provider error is asked once more of the same model too, before the model is set aside.
 /// </summary>
 public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths paths, ILogger<FallbackAgentRunner> log) : IAgentRunner
 {
@@ -37,12 +38,13 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
 
             var attempt = request with { Settings = request.Settings with { Modele = model } };
             var result = await inner.RunAsync(attempt, ct);
-            if (!result.Success && IsOverrun(result.Error))
+            if (!result.Success && (IsOverrun(result.Error) || IsTransient(result.Error)))
             {
                 // A cut answer is usually a one-off (the thinker on High, about one run in six, writes
-                // tens of thousands of characters instead of its note): the same model is asked again.
-                log.LogWarning("Modèle {Modele} : réponse inachevée ({Raison}), appel relancé une fois avec le même modèle",
-                    model, result.Error);
+                // tens of thousands of characters instead of its note), and so is a provider error
+                // (2026-12-08: one upstream error set DeepSeek aside for 5 hours): the same model is asked again.
+                log.LogWarning("Modèle {Modele} : {Quoi} ({Raison}), appel relancé une fois avec le même modèle",
+                    model, IsOverrun(result.Error) ? "réponse inachevée" : "erreur passagère", result.Error);
                 result = await inner.RunAsync(attempt, ct);
             }
 
@@ -57,7 +59,7 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
 
             if (result.Success || !IsExhausted(result.Error))
             {
-                if (model != request.Settings.Modele)
+                if (result.Success && model != request.Settings.Modele)
                 {
                     log.LogInformation("Agent {Role} : modèle de secours {Modele} utilisé", request.Role, model);
                 }
@@ -113,6 +115,12 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
     /// </summary>
     internal static bool IsOverrun(string? error) => error is not null && Overrun().IsMatch(error);
 
+    /// <summary>
+    /// L'erreur vient-elle du fournisseur du modèle, sans dire qu'une limite est atteinte ? Elle
+    /// passe souvent d'elle-même : l'appel est relancé une fois avant d'écarter le modèle.
+    /// </summary>
+    internal static bool IsTransient(string? error) => error is not null && !IsOverrun(error) && Transient().IsMatch(error);
+
     private DateTime? BlockedUntil(string model)
     {
         lock (_gate)
@@ -152,4 +160,7 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
 
     [GeneratedRegex(@"output token|cut off|print timeout|response is partial|durée maximale dépassée", RegexOptions.IgnoreCase)]
     private static partial Regex Overrun();
+
+    [GeneratedRegex(@"provider error", RegexOptions.IgnoreCase)]
+    private static partial Regex Transient();
 }

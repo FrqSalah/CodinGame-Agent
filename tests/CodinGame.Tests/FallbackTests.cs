@@ -69,6 +69,36 @@ public class FallbackTests
         Assert.Equal(["fort", "fort", "moyen"], inner.Models);
     }
 
+    private const string ProviderError = "OpenRouter 200 (unavailable, provider error) : Upstream error from Reka: Something wrong happened";
+
+    [Fact]
+    public async Task A_provider_error_is_asked_again_of_the_same_model_first()
+    {
+        var inner = new ScriptedRunner(Failed(ProviderError), Done());
+
+        var result = await RunAsync(inner);
+
+        Assert.True(result.Success);
+        Assert.Equal("fort", result.Model);
+        Assert.Equal(["fort", "fort"], inner.Models);
+    }
+
+    [Fact]
+    public async Task A_provider_error_twice_sets_the_model_aside()
+    {
+        var inner = new ScriptedRunner(Failed(ProviderError), Failed(ProviderError), Done());
+        var paths = new FarmPaths(Path.Combine(Path.GetTempPath(), $"fallback-{Guid.NewGuid():N}"), ".", "absent-token");
+        var runner = new FallbackAgentRunner(inner, paths, NullLogger<FallbackAgentRunner>.Instance);
+        var role = new AgentRole("agy", "fort", 20, ["moyen", "faible"], 65536);
+
+        var result = await runner.RunAsync(new AgentRequest("penseur", role, ".", "prompt"), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal("moyen", result.Model);
+        Assert.Equal(["fort", "fort", "moyen"], inner.Models);
+        Assert.Contains("fort", runner.Blocked().Keys);
+    }
+
     [Fact]
     public async Task An_OpenRouter_model_is_tried_though_Antigravity_does_not_offer_it()
     {

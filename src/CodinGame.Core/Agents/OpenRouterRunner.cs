@@ -16,9 +16,9 @@ namespace CodinGame.Core.Agents;
 /// in one call, and a file it must write comes back in its answer, in a block. Only a file already
 /// in the work folder is written, never TASK.md. The farm makes the call itself, so the key is read
 /// by the farm only, never by the agent or bot users. A limit or a refusal moves the chain to its
-/// next model (<see cref="FallbackAgentRunner"/>) and sets the model aside; an unfinished answer is
-/// asked again first. A missing or refused key sets nothing aside: the call fails, and the key is
-/// used as soon as it is fixed.
+/// next model (<see cref="FallbackAgentRunner"/>) and sets the model aside; an unfinished answer or a
+/// provider error is asked again first. A missing or refused key sets nothing aside: the call fails,
+/// and the key is used as soon as it is fixed.
 /// </summary>
 public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, ILogger<OpenRouterRunner> log) : IAgentRunner
 {
@@ -191,11 +191,14 @@ public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, IL
         if (!IsSuccess(status) || error is not null || finish == "error")
         {
             var message = (string?)error?["message"] ?? (json is null ? Clip(text) : "erreur sans message");
+            // A server error, or an error inside a 200 answer, comes from the provider of the model
+            // and often passes: the fallback runner asks again once before setting the model aside.
             var kind = (int)status switch
             {
                 401 => "clé refusée",
                 402 => "credits",
                 429 => "rate limit",
+                >= 500 or < 300 => "unavailable, provider error",
                 _ => "unavailable",
             };
             return new Outcome("", $"OpenRouter {(int)status} ({kind}) : {message}", tokens, diagnostic);
