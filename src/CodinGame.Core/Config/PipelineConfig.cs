@@ -10,7 +10,7 @@ namespace CodinGame.Core.Config;
 /// Output cap of a call through OpenRouter (reasoning included): a whole bot file plus the model's
 /// reasoning must fit. Antigravity sets its own.
 /// </param>
-public sealed record AgentRole(string Outil, string Modele, int MinutesMax, IReadOnlyList<string> Secours, int JetonsMax)
+public sealed record AgentRole(string Modele, int MinutesMax, IReadOnlyList<string> Secours, int JetonsMax)
 {
     /// <summary>The whole chain, strongest first.</summary>
     public IReadOnlyList<string> Chain() => [Modele, .. Secours.Where(s => s != Modele)];
@@ -127,9 +127,6 @@ public sealed record PipelineConfig(
     LabSettings Laboratoire,
     AnalysisSettings Analyse)
 {
-    /// <summary>Supported AI tools.</summary>
-    public static readonly string[] SupportedTools = ["agy"];
-
     internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -151,7 +148,7 @@ public sealed record PipelineConfig(
         }
 
         Check(!string.IsNullOrWhiteSpace(Jeu), "jeu", "required");
-        Check(!string.IsNullOrWhiteSpace(Langage), "langage", "obligatoire");
+        Check(!string.IsNullOrWhiteSpace(Langage), "langage", "required");
         Check(Ligues is { Count: > 0 }, "ligues", "at least one league covered by the engine");
         Check(!string.IsNullOrWhiteSpace(Bot.Fichier), "bot.fichier", "required");
         Check(Bot.Compilation.Contains("{source}") && Bot.Compilation.Contains("{sortie}"),
@@ -159,7 +156,6 @@ public sealed record PipelineConfig(
 
         foreach (var (name, role) in new[] { ("penseur", Agents.Penseur), ("codeur", Agents.Codeur), ("regard_neuf", Agents.RegardNeuf) })
         {
-            Check(SupportedTools.Contains(role.Outil), $"agents.{name}.outil", $"\"{role.Outil}\" unknown; possible values: {string.Join(", ", SupportedTools)}");
             Check(!string.IsNullOrWhiteSpace(role.Modele), $"agents.{name}.modele", "required");
             Check(role.MinutesMax is >= 1 and <= 120, $"agents.{name}.minutes_max", "between 1 and 120");
             Check(role.Secours.All(s => !string.IsNullOrWhiteSpace(s)), $"agents.{name}.secours", "model names not empty");
@@ -186,9 +182,9 @@ public sealed record PipelineConfig(
         Check(Laboratoire.Parties >= 0, "laboratoire.parties", "zero or more (0: no lab)");
         Check(Laboratoire.RevisionsMax >= 0, "laboratoire.revisions_max", "zero or more");
         Check(Laboratoire.SeuilRevision is >= 0 and <= 1, "laboratoire.seuil_revision", "between 0 and 1");
-        Check(Analyse.SeuilChoc > 0, "analyse.seuil_choc", "positif");
+        Check(Analyse.SeuilChoc > 0, "analyse.seuil_choc", "positive");
         Check(Analyse.EcartChocs >= 1, "analyse.ecart_chocs", "at least 1");
-        Check(Analyse.EcartCadence > 0, "analyse.ecart_cadence", "positif");
+        Check(Analyse.EcartCadence > 0, "analyse.ecart_cadence", "positive");
         Check(Analyse.ArriveeSerree >= 0, "analyse.arrivee_serree", "zero or more");
         Check(Analyse.PartiesClasseesParReleve >= 0, "analyse.parties_classees_par_releve", "zero or more (0: none)");
         Check(Api.ConfirmationJoueurs == 0 || Api.ConfirmationRangsAuDessus >= Api.ConfirmationJoueurs,
@@ -211,11 +207,6 @@ public sealed record PipelineConfig(
 
 public sealed class ConfigException(string message) : Exception(message);
 
-/// <summary>
-/// Loads the configuration: the one shipped with the application (seed), overridden by the one
-/// in the data folder, which the user edits. At the first read, the seed is
-/// copied into the data folder; after that, only new keys are added to it.
-/// </summary>
 /// <summary>
 /// The live configuration is the shipped one (the seed) overlaid by the user's values. A value never
 /// changed by hand follows the seed: the seed last applied is kept next to the live file
@@ -243,8 +234,9 @@ public static class ConfigLoader
         var previous = File.Exists(defaultsPath) ? ParseObject(defaultsPath) : null;
         var added = new List<string>();
         var followed = new List<string>();
-        var merged = Merge((JsonObject)seed.DeepClone(), user, previous, "", added, followed);
-        if (added.Count > 0 || followed.Count > 0)
+        var removed = new List<string>();
+        var merged = Merge((JsonObject)seed.DeepClone(), user, previous, "", added, followed, removed);
+        if (added.Count > 0 || followed.Count > 0 || removed.Count > 0)
         {
             File.WriteAllText(dataPath, merged.ToJsonString(PipelineConfig.Json));
         }
@@ -257,6 +249,11 @@ public static class ConfigLoader
         if (followed.Count > 0)
         {
             notes?.Add($"settings still at their default, moved to the new default: {string.Join(", ", followed)}");
+        }
+
+        if (removed.Count > 0)
+        {
+            notes?.Add($"keys the application no longer uses, removed from {dataPath}: {string.Join(", ", removed)}");
         }
 
         if (previous is null || !JsonNode.DeepEquals(previous, seed))
@@ -298,10 +295,12 @@ public static class ConfigLoader
 
     /// <summary>
     /// Overlays <paramref name="target"/> (the seed) with <paramref name="user"/>; notes the keys the
-    /// user lacks, and the user values still equal to the <paramref name="previous"/> seed that the
-    /// new seed changes (those take the new value).
+    /// user lacks, the user values still equal to the <paramref name="previous"/> seed that the
+    /// new seed changes (those take the new value), and the keys the new seed dropped (removed).
+    /// Any other unknown user key is kept, so that a mistyped one is refused, not lost.
     /// </summary>
-    private static JsonObject Merge(JsonObject target, JsonObject user, JsonObject? previous, string prefix, List<string> added, List<string> followed)
+    private static JsonObject Merge(
+        JsonObject target, JsonObject user, JsonObject? previous, string prefix, List<string> added, List<string> followed, List<string> removed)
     {
         foreach (var (key, value) in target.ToList())
         {
@@ -311,7 +310,7 @@ public static class ConfigLoader
             }
             else if (value is JsonObject seedChild && user[key] is JsonObject userChild)
             {
-                target[key] = Merge((JsonObject)seedChild.DeepClone(), userChild, previous?[key] as JsonObject, prefix + key + ".", added, followed);
+                target[key] = Merge((JsonObject)seedChild.DeepClone(), userChild, previous?[key] as JsonObject, prefix + key + ".", added, followed, removed);
             }
             else if (previous is not null && previous.ContainsKey(key) && JsonNode.DeepEquals(user[key], previous[key]) && !JsonNode.DeepEquals(user[key], value))
             {
@@ -323,9 +322,13 @@ public static class ConfigLoader
             }
         }
 
-        foreach (var (key, value) in user)
+        foreach (var (key, value) in user.Where(u => !target.ContainsKey(u.Key)))
         {
-            if (!target.ContainsKey(key))
+            if (previous?.ContainsKey(key) == true)
+            {
+                removed.Add(prefix + key);
+            }
+            else
             {
                 target[key] = value?.DeepClone();
             }

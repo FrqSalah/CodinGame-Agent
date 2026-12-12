@@ -38,7 +38,7 @@ public class FallbackTests
     [Fact]
     public void Chain_starts_with_the_strongest_and_skips_duplicates()
     {
-        var role = new AgentRole("agy", "fort", 20, ["moyen", "fort", "faible"], 65536);
+        var role = new AgentRole("fort", 20, ["moyen", "fort", "faible"], 65536);
 
         Assert.Equal(["fort", "moyen", "faible"], role.Chain());
     }
@@ -89,7 +89,7 @@ public class FallbackTests
         var inner = new ScriptedRunner(Failed(ProviderError), Failed(ProviderError), Done());
         var paths = new FarmPaths(Path.Combine(Path.GetTempPath(), $"fallback-{Guid.NewGuid():N}"), ".", "absent-token");
         var runner = new FallbackAgentRunner(inner, paths, NullLogger<FallbackAgentRunner>.Instance);
-        var role = new AgentRole("agy", "fort", 20, ["moyen", "faible"], 65536);
+        var role = new AgentRole("fort", 20, ["moyen", "faible"], 65536);
 
         var result = await runner.RunAsync(new AgentRequest("penseur", role, ".", "prompt"), TestContext.Current.CancellationToken);
 
@@ -108,7 +108,7 @@ public class FallbackTests
             Offered = ["fort"],
         };
 
-        var result = await RunAsync(inner, new AgentRole("agy", "fort", 20, ["ancien", "openrouter:deepseek/deepseek-v4.1-flash"], 65536), check: true);
+        var result = await RunAsync(inner, new AgentRole("fort", 20, ["ancien", "openrouter:deepseek/deepseek-v4.1-flash"], 65536), check: true);
 
         Assert.True(result.Success);
         Assert.Equal("openrouter:deepseek/deepseek-v4.1-flash", result.Model);
@@ -124,7 +124,7 @@ public class FallbackTests
             await runner.CheckAsync(TestContext.Current.CancellationToken);
         }
 
-        role ??= new AgentRole("agy", "fort", 20, ["moyen", "faible"], 65536);
+        role ??= new AgentRole("fort", 20, ["moyen", "faible"], 65536);
         return await runner.RunAsync(new AgentRequest("penseur", role, ".", "prompt"), TestContext.Current.CancellationToken);
     }
 

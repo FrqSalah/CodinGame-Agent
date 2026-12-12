@@ -27,26 +27,11 @@ public static class Confirmation
         return above.Concat(below).Select(p => p.AgentId).ToList();
     }
 
-    /// <summary>
-    /// Compares the games played on the same tracks against the same opponents: games that
-    /// only the candidate wins (plus), that only the champion wins (minus), and wins of each.
-    /// </summary>
+    /// <summary>Compares the games played on the same tracks against the same opponents (<c>Bench.Compare</c>).</summary>
     public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(
-        IReadOnlyList<ApiGameEntry> champion, IReadOnlyList<ApiGameEntry> candidate)
-    {
-        int plus = 0, minus = 0, cw = 0, chw = 0;
-        for (var i = 0; i < Math.Min(champion.Count, candidate.Count); i++)
-        {
-            var a = candidate[i].Outcome == nameof(CodinGameApi.Outcome.Win);
-            var b = champion[i].Outcome == nameof(CodinGameApi.Outcome.Win);
-            cw += a ? 1 : 0;
-            chw += b ? 1 : 0;
-            plus += a && !b ? 1 : 0;
-            minus += b && !a ? 1 : 0;
-        }
-
-        return (plus, minus, cw, chw);
-    }
+        IReadOnlyList<ApiGameEntry> champion, IReadOnlyList<ApiGameEntry> candidate) =>
+        Arena.Bench.Compare([.. candidate.Zip(champion, (a, b) =>
+            (a.Outcome == nameof(CodinGameApi.Outcome.Win), b.Outcome == nameof(CodinGameApi.Outcome.Win)))]);
 
     /// <summary>
     /// Sign test: the chance that a candidate exactly as good as the champion loses at least

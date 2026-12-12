@@ -94,11 +94,6 @@ public static class RaceAnalysis
         return new[] { Math.Abs(x - next.X), Math.Abs(y - next.Y), Math.Abs((int)(vx * 0.85) - next.Vx), Math.Abs((int)(vy * 0.85) - next.Vy) }.Max();
     }
 
-    /// <summary>Every deviation of every pod in a game: a clean game has small ones and collisions, nothing between.</summary>
-    public static IEnumerable<int> Deviations(IReadOnlyList<RaceTurn> turns) =>
-        Enumerable.Range(0, Math.Max(0, turns.Count - 1))
-            .SelectMany(t => Enumerable.Range(0, 4).Select(k => Deviation(turns[t].Pods[k], turns[t].Commands[k], turns[t + 1].Pods[k], t == 0)));
-
     public static RaceMeasures Measure(IReadOnlyList<RaceTurn> turns, double collisionThreshold)
     {
         var progress = new int[4];

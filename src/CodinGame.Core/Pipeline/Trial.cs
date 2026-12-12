@@ -861,7 +861,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     private static string Label(Config.AgentRole r) => Label(r, r.Modele);
 
     /// <summary>An OpenRouter model names its tool itself; an Antigravity one is prefixed with it.</summary>
-    private static string Label(Config.AgentRole r, string model) => OpenRouterRunner.Handles(model) ? model : $"{r.Outil}/{model}";
+    private static string Label(Config.AgentRole r, string model) => OpenRouterRunner.Handles(model) ? model : $"agy/{model}";
 
     /// <summary>Tokens of an agent call, and the model that really answered (a fallback, maybe).</summary>
     private void Record(long id, AgentRequest request, AgentResult result)

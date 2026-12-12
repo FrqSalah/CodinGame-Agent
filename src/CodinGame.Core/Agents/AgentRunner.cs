@@ -251,7 +251,7 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
             info.ArgumentList.Add(a);
         }
 
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("Impossible de lancer agy.");
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start agy.");
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync(ct);
         var stderr = process.StandardError.ReadToEndAsync(ct);

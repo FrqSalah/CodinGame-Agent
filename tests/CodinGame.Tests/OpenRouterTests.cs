@@ -113,7 +113,7 @@ public class OpenRouterTests
             {"choices":[{"finish_reason":"stop","message":{"content":"<<<FILE Bot.cpp\nint main() { return 0; }\nFILE>>>\nReturn 0."}}],"usage":{"total_tokens":42}}
             """);
         var runner = new OpenRouterRunner(new HttpClient(handler), keyFile, NullLogger<OpenRouterRunner>.Instance);
-        var role = new AgentRole("agy", "openrouter:deepseek/deepseek-v4.1-flash-1017@high", 1, [], 65536);
+        var role = new AgentRole("openrouter:deepseek/deepseek-v4.1-flash-1017@high", 1, [], 65536);
 
         var result = await runner.RunAsync(new AgentRequest("codeur", role, dir, "Apply the note."), TestContext.Current.CancellationToken);
 
@@ -135,7 +135,7 @@ public class OpenRouterTests
         // The key is often added after the deploy: the next trial must use it, not wait 5 hours.
         var handler = new Answering("{}");
         var runner = new OpenRouterRunner(new HttpClient(handler), Path.Combine(Path.GetTempPath(), $"absent-{Guid.NewGuid():N}"), NullLogger<OpenRouterRunner>.Instance);
-        var role = new AgentRole("agy", "openrouter:deepseek/x", 1, [], 65536);
+        var role = new AgentRole("openrouter:deepseek/x", 1, [], 65536);
 
         var result = await runner.RunAsync(new AgentRequest("penseur", role, ".", "p"), TestContext.Current.CancellationToken);
 
@@ -164,8 +164,8 @@ public class OpenRouterTests
         var router = new AgentRouter(antigravity, openRouter);
         var ct = TestContext.Current.CancellationToken;
 
-        await router.RunAsync(new AgentRequest("penseur", new AgentRole("agy", "gemini-4-hydrogen-xhigh", 1, [], 65536), ".", "p"), ct);
-        await router.RunAsync(new AgentRequest("penseur", new AgentRole("agy", "openrouter:deepseek/x", 1, [], 65536), ".", "p"), ct);
+        await router.RunAsync(new AgentRequest("penseur", new AgentRole("gemini-4-hydrogen-xhigh", 1, [], 65536), ".", "p"), ct);
+        await router.RunAsync(new AgentRequest("penseur", new AgentRole("openrouter:deepseek/x", 1, [], 65536), ".", "p"), ct);
 
         Assert.Equal(["gemini-4-hydrogen-xhigh"], antigravity.Models);
         Assert.Equal(["openrouter:deepseek/x"], openRouter.Models);

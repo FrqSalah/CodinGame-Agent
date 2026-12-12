@@ -51,27 +51,16 @@ public sealed class Bench(RefereeGame game, ArenaSettings arena, ILogger log)
     }
 
     /// <summary>
-    /// Compares two bots case by case: <c>Plus</c> counts the cases won by the
-    /// candidate and lost by the champion, <c>Minus</c> the reverse.
+    /// Compares two bots on the same games (won or not by each): <c>Plus</c> counts the games won
+    /// by the candidate only, <c>Minus</c> those won by the champion only.
     /// </summary>
-    public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(
-        IReadOnlyList<BenchCase> cases,
-        IReadOnlyDictionary<BenchCase, string> candidate,
-        IReadOnlyDictionary<BenchCase, string> champion)
-    {
-        int plus = 0, minus = 0, cw = 0, chw = 0;
-        foreach (var c in cases)
-        {
-            var a = candidate[c] == Results.Win;
-            var b = champion[c] == Results.Win;
-            cw += a ? 1 : 0;
-            chw += b ? 1 : 0;
-            plus += a && !b ? 1 : 0;
-            minus += b && !a ? 1 : 0;
-        }
+    public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(IReadOnlyList<(bool Candidate, bool Champion)> games) =>
+        (games.Count(g => g.Candidate && !g.Champion), games.Count(g => g.Champion && !g.Candidate),
+            games.Count(g => g.Candidate), games.Count(g => g.Champion));
 
-        return (plus, minus, cw, chw);
-    }
+    public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(
+        IReadOnlyList<BenchCase> cases, IReadOnlyDictionary<BenchCase, string> candidate, IReadOnlyDictionary<BenchCase, string> champion) =>
+        Compare([.. cases.Select(c => (candidate[c] == Results.Win, champion[c] == Results.Win))]);
 }
 
 /// <summary>Results of a game, from the measured bot's side, as written in the journal.</summary>

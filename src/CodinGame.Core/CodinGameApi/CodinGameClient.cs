@@ -18,7 +18,7 @@ public sealed class QuotaExhaustedException(string message, TimeSpan retryAfter)
     public TimeSpan RetryAfter { get; } = retryAfter;
 }
 
-public sealed record PuzzleInfo(string League, int PlayersMin, int PlayersMax, IReadOnlyList<string> Languages, string Statement);
+public sealed record PuzzleInfo(string League, IReadOnlyList<string> Languages, string Statement);
 
 public sealed record TestGameResult(GameLog? Log, string? Failure);
 
@@ -45,8 +45,6 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
         var p = await SendAsync(HttpMethod.Get, $"/puzzles/{puzzle}", null, ct);
         return new PuzzleInfo(
             p.TryGetProperty("league", out var l) ? l.GetString() ?? "" : "",
-            p.GetProperty("players_min").GetInt32(),
-            p.GetProperty("players_max").GetInt32(),
             p.TryGetProperty("languages", out var langs) ? langs.EnumerateArray().Select(x => x.GetProperty("id").GetString() ?? "").ToArray() : [],
             p.TryGetProperty("statement", out var s) ? s.GetString() ?? "" : "");
     }
@@ -183,25 +181,37 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
     /// <summary>Until when a test game window is empty, read from the last responses: test games wait for it instead of hitting 429.</summary>
     private DateTime _testGamesBlockedUntil = DateTime.MinValue;
 
-    private void RememberEmptyTestGameWindows(JsonElement json)
+    /// <summary>
+    /// Reads the test game windows of an answer (under <c>limits</c>, or at its top): the fewest games
+    /// left go to the dashboard, and an empty window's reset is remembered.
+    /// </summary>
+    private void ReadTestGameWindows(JsonElement json)
     {
-        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("limits", out var limits)
-            || limits.ValueKind != JsonValueKind.Object || !limits.TryGetProperty("test_games", out var tg))
+        if (json.ValueKind != JsonValueKind.Object || !json.TryGetProperty("limits", out var limits))
         {
             return;
         }
 
-        var windows = tg.ValueKind == JsonValueKind.Array ? tg.EnumerateArray().ToList() : tg.ValueKind == JsonValueKind.Object ? [tg] : [];
-        foreach (var w in windows)
+        var tg = limits.ValueKind == JsonValueKind.Object && limits.TryGetProperty("test_games", out var inner) ? inner
+            : json.TryGetProperty("test_games", out var top) ? top : default;
+        List<JsonElement> windows = tg.ValueKind switch
         {
-            if (w.TryGetProperty("remaining", out var rem) && rem.ValueKind == JsonValueKind.Number && rem.GetInt32() <= 0
-                && w.TryGetProperty("resets_in_seconds", out var reset) && reset.ValueKind == JsonValueKind.Number)
+            JsonValueKind.Array => [.. tg.EnumerateArray()],
+            JsonValueKind.Object => [tg],
+            _ => [],
+        };
+        var left = windows.Where(w => w.TryGetProperty("remaining", out var r) && r.ValueKind == JsonValueKind.Number).ToList();
+        if (left.Count > 0)
+        {
+            Telemetry.SetApiTestGamesLeft(left.Min(w => w.GetProperty("remaining").GetInt32()));
+        }
+
+        foreach (var w in left.Where(w => w.GetProperty("remaining").GetInt32() <= 0))
+        {
+            if (w.TryGetProperty("resets_in_seconds", out var reset) && reset.ValueKind == JsonValueKind.Number)
             {
                 var until = DateTime.UtcNow.AddSeconds(reset.GetDouble() + 1);
-                if (until > _testGamesBlockedUntil)
-                {
-                    _testGamesBlockedUntil = until;
-                }
+                _testGamesBlockedUntil = until > _testGamesBlockedUntil ? until : _testGamesBlockedUntil;
             }
         }
     }
@@ -250,12 +260,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
 
             if (response.IsSuccessStatusCode)
             {
-                if (json.ValueKind == JsonValueKind.Object && MinRemaining(json, "test_games") is { } left)
-                {
-                    Telemetry.SetApiTestGamesLeft(left);
-                }
-
-                RememberEmptyTestGameWindows(json);
+                ReadTestGameWindows(json);
                 return json;
             }
 
@@ -269,7 +274,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
                     var wait = RetryAfter(response, json);
                     if (wait > MaxInlineWait || attempt >= 3)
                     {
-                        throw new QuotaExhaustedException($"Limite CodinGame atteinte ({problem}).", wait);
+                        throw new QuotaExhaustedException($"CodinGame limit reached ({problem}).", wait);
                     }
 
                     log.LogInformation("CodinGame limit: waiting {Seconds} s ({Problem})", (int)wait.TotalSeconds, problem);
@@ -291,7 +296,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
     {
         if (!File.Exists(tokenFile))
         {
-            throw new TokenRejectedException($"Token CodinGame absent ({tokenFile}).");
+            throw new TokenRejectedException($"CodinGame token missing ({tokenFile}).");
         }
 
         return File.ReadAllText(tokenFile).Trim();
@@ -322,25 +327,6 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
         }
 
         return TimeSpan.FromSeconds(60);
-    }
-
-    private static int? MinRemaining(JsonElement json, string kind)
-    {
-        if (!json.TryGetProperty("limits", out var limits))
-        {
-            return null;
-        }
-
-        var windows = limits.ValueKind == JsonValueKind.Object && limits.TryGetProperty(kind, out var w) ? w
-                    : json.TryGetProperty(kind, out var top) ? top : default;
-        if (windows.ValueKind == JsonValueKind.Object)
-        {
-            return windows.GetProperty("remaining").GetInt32();
-        }
-
-        return windows.ValueKind == JsonValueKind.Array
-            ? windows.EnumerateArray().Select(x => x.GetProperty("remaining").GetInt32()).DefaultIfEmpty().Min()
-            : null;
     }
 
     private static string? Text(JsonElement e, string name) =>

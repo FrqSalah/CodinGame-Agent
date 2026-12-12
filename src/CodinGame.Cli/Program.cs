@@ -296,7 +296,7 @@ async Task<int> BenchChampion()
         foreach (var group in results.GroupBy(r => r.Key.Opponent))
         {
             var wins = group.Count(r => r.Value == CodinGame.Core.Arena.Results.Win);
-            Console.WriteLine($"  {group.Key,-34} {wins,3}/{group.Count()} victoires ({100.0 * wins / group.Count():F0} %)");
+            Console.WriteLine($"  {group.Key,-34} {wins,3}/{group.Count()} wins ({100.0 * wins / group.Count():F0} %)");
         }
     }
 

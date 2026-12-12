@@ -40,7 +40,7 @@ public sealed class BotProcess : IBotConnection, IAsyncDisposable
         {
             info.FileName = executable;
         }
-        var process = Process.Start(info) ?? throw new InvalidOperationException($"Impossible de lancer {executable}.");
+        var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {executable}.");
         process.ErrorDataReceived += (_, _) => { };
         process.BeginErrorReadLine();
         return new BotProcess(process);

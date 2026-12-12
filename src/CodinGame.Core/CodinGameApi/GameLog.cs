@@ -92,10 +92,6 @@ public sealed record GameLog(
         Frames.Where(f => f.Agent == agent && f.Stdout is not null)
               .SelectMany(f => f.Stdout!.Split('\n'));
 
-    public IEnumerable<string> StderrOf(int agent) =>
-        Frames.Where(f => f.Agent == agent && f.Stderr is not null)
-              .SelectMany(f => f.Stderr!.Split('\n'));
-
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

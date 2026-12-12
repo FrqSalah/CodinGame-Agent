@@ -56,13 +56,21 @@ public class ConfigTests : IDisposable
     }
 
     [Fact]
-    public void An_unknown_tool_is_refused_with_its_field()
+    public void A_key_the_new_seed_dropped_leaves_the_live_file()
     {
         ConfigLoader.Load(SeedPath, DataPath);
-        Edit(o => o["agents"]!["penseur"]!["outil"] = "inconnu");
+        foreach (var file in new[] { DataPath, ConfigLoader.DefaultsPath(DataPath) })
+        {
+            var o = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            o["agents"]!["penseur"]!["outil"] = "agy";
+            File.WriteAllText(file, o.ToJsonString());
+        }
 
-        var ex = Assert.Throws<ConfigException>(() => ConfigLoader.Load(SeedPath, DataPath));
-        Assert.Contains("agents.penseur.outil", ex.Message);
+        var notes = new List<string>();
+        ConfigLoader.Load(SeedPath, DataPath, notes);
+
+        Assert.DoesNotContain("outil", File.ReadAllText(DataPath));
+        Assert.Contains(notes, n => n.Contains("agents.penseur.outil"));
     }
 
     [Fact]

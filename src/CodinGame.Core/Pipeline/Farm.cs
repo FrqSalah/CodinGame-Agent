@@ -299,12 +299,6 @@ public sealed class Farm(FarmPaths paths, CodinGameClient api, IAgentRunner agen
         }
 
         var closed = closeInterrupted ? journal.CloseInterruptedTrials(_toResume.TryGetValue(name, out var kept) ? kept : null) : 0;
-        var repaired = closeInterrupted ? journal.RepairIdeas(Trial.IdeaOf) : 0;
-        if (repaired > 0)
-        {
-            log.LogInformation("Pipeline {Pipeline}: {N} empty idea(s) repaired in the journal", name, repaired);
-        }
-
         if (closed > 0)
         {
             log.LogWarning("Pipeline {Pipeline}: {N} interrupted trial(s) closed", name, closed);

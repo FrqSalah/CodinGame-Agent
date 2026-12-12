@@ -50,7 +50,9 @@ public sealed class Journal : IDisposable
                 idee TEXT, note TEXT, penseur TEXT, codeur TEXT, champion_hash TEXT, candidat_hash TEXT,
                 victoires INTEGER NOT NULL DEFAULT 0, defaites INTEGER NOT NULL DEFAULT 0,
                 egalites INTEGER NOT NULL DEFAULT 0, llr REAL, corrections INTEGER NOT NULL DEFAULT 0,
-                tokens INTEGER NOT NULL DEFAULT 0);
+                tokens INTEGER NOT NULL DEFAULT 0, tokens_penseur INTEGER NOT NULL DEFAULT 0,
+                tokens_codeur INTEGER NOT NULL DEFAULT 0, tokens_regard_neuf INTEGER NOT NULL DEFAULT 0,
+                cause_visee TEXT, mesures TEXT);
             CREATE TABLE IF NOT EXISTS parties_locales (
                 id INTEGER PRIMARY KEY, essai_id INTEGER NOT NULL, graine INTEGER NOT NULL,
                 candidat_joueur INTEGER NOT NULL, resultat TEXT NOT NULL, faute TEXT, jouee_le TEXT NOT NULL);
@@ -59,7 +61,8 @@ public sealed class Journal : IDisposable
                 options TEXT NOT NULL, resultat TEXT NOT NULL, faute INTEGER NOT NULL,
                 essai_id INTEGER, jouee_le TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS champions (
-                id INTEGER PRIMARY KEY, bot_hash TEXT NOT NULL, essai_id INTEGER, depuis TEXT NOT NULL);
+                id INTEGER PRIMARY KEY, bot_hash TEXT NOT NULL, essai_id INTEGER, depuis TEXT NOT NULL,
+                soumission_id INTEGER, score_final REAL, rang_final INTEGER, retire INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS parties_banc (
                 bot_hash TEXT NOT NULL, adversaire TEXT NOT NULL, graine INTEGER NOT NULL, siege INTEGER NOT NULL,
                 resultat TEXT NOT NULL, faute TEXT, jouee_le TEXT NOT NULL,
@@ -79,29 +82,6 @@ public sealed class Journal : IDisposable
                 PRIMARY KEY (source, ref));
             CREATE INDEX IF NOT EXISTS analyses_bot ON analyses (bot_hash, source);
             """);
-
-        // Columns added after going live: added to the existing journals.
-        var columns = Query("PRAGMA table_info(essais)", r => r.GetString(1));
-        foreach (var role in TokenRoles.Values.Where(c => !columns.Contains(c)))
-        {
-            Exec($"ALTER TABLE essais ADD COLUMN {role} INTEGER NOT NULL DEFAULT 0");
-        }
-
-        // Loss analysis (2026-11-19): the cause a trial aims at, and what its duel measured.
-        foreach (var column in new[] { "cause_visee", "mesures" }.Where(c => !columns.Contains(c)))
-        {
-            Exec($"ALTER TABLE essais ADD COLUMN {column} TEXT");
-        }
-
-        // Real ranking of each champion's submission, and rollbacks (2026-11-17).
-        var championColumns = Query("PRAGMA table_info(champions)", r => r.GetString(1));
-        foreach (var (column, type) in new[] { ("soumission_id", "INTEGER"), ("score_final", "REAL"), ("rang_final", "INTEGER"), ("retire", "INTEGER NOT NULL DEFAULT 0") })
-        {
-            if (!championColumns.Contains(column))
-            {
-                Exec($"ALTER TABLE champions ADD COLUMN {column} {type}");
-            }
-        }
     }
 
     /// <summary>Token use column of each agent role.</summary>
@@ -158,20 +138,6 @@ public sealed class Journal : IDisposable
         Exec("INSERT INTO essais (debut, champion_hash, penseur, codeur) VALUES ($t, $c, $p, $k)",
             ("$t", Now()), ("$c", championHash), ("$p", penseur), ("$k", codeur));
         return Convert.ToInt64(Scalar("SELECT last_insert_rowid()"), CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>Computes again the ideas recorded empty from their note. Returns how many were repaired.</summary>
-    public int RepairIdeas(Func<string, string> ideaOf)
-    {
-        var broken = Query(
-            "SELECT id, note FROM essais WHERE note IS NOT NULL AND TRIM(COALESCE(idee, '')) IN ('', 'IDEE :', 'IDEE:', 'IDÉE :', 'IDÉE:', 'IDEA :', 'IDEA:')",
-            r => (r.GetInt64(0), r.GetString(1)));
-        foreach (var (id, note) in broken)
-        {
-            Exec("UPDATE essais SET idee = $i WHERE id = $id", ("$i", ideaOf(note)), ("$id", id));
-        }
-
-        return broken.Count;
     }
 
     public void SetTrialNote(long id, string idea, string note) =>
@@ -242,12 +208,6 @@ public sealed class Journal : IDisposable
         Query("SELECT graine, candidat_joueur, resultat, faute FROM parties_locales WHERE essai_id = $e ORDER BY id",
             r => new PlayedGame(r.GetInt64(0), r.GetInt32(1), r.GetString(2), Str(r, 3)), ("$e", trialId));
 
-    public IReadOnlyList<TrialSummary> RecentTrials(int count) =>
-        Query("""
-            SELECT id, debut, verdict, raison, idee, victoires, defaites, egalites, penseur, codeur, cause_visee, mesures
-            FROM essais WHERE fin IS NOT NULL ORDER BY id DESC LIMIT $n
-            """, ReadTrial, ("$n", count));
-
     public IReadOnlyList<TrialSummary> AllTrials() =>
         Query("""
             SELECT id, debut, verdict, raison, idee, victoires, defaites, egalites, penseur, codeur, cause_visee, mesures
@@ -270,8 +230,6 @@ public sealed class Journal : IDisposable
             "SELECT COUNT(*) FROM essais WHERE id > $f AND fin IS NOT NULL AND verdict NOT IN ('GARDE', 'INTERROMPU')",
             ("$f", from)), CultureInfo.InvariantCulture);
     }
-
-    public long LastTrialId() => Convert.ToInt64(Scalar("SELECT COALESCE(MAX(id), 0) FROM essais"), CultureInfo.InvariantCulture);
 
     private static TrialSummary ReadTrial(SqliteDataReader r) => new(
         r.GetInt64(0), r.GetString(1), Str(r, 2), Str(r, 3), Str(r, 4),

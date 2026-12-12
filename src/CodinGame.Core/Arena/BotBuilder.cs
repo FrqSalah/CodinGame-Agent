@@ -60,7 +60,7 @@ public sealed class BotBuilder(string cacheDirectory, string commandTemplate, st
             var errors = (await stderr + await stdout).Trim();
             return process.ExitCode == 0 && File.Exists(exe)
                 ? new BuildResult(true, exe, errors)
-                : new BuildResult(false, null, string.IsNullOrEmpty(errors) ? $"code de sortie {process.ExitCode}" : errors);
+                : new BuildResult(false, null, string.IsNullOrEmpty(errors) ? $"exit code {process.ExitCode}" : errors);
         }
         finally
         {

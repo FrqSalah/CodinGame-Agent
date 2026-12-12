@@ -40,6 +40,22 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
         using var slots = new SemaphoreSlim(settings.Parallele);
         var gate = new Lock();
         int wins = 0, losses = 0, draws = 0;
+        void Tally(string result)
+        {
+            if (result == Results.Draw)
+            {
+                draws++;
+            }
+            else if (result == Results.Win)
+            {
+                wins++;
+            }
+            else
+            {
+                losses++;
+            }
+        }
+
         string? fault = null;
         var decision = SprtDecision.Continue;
         var running = new List<Task>();
@@ -55,17 +71,9 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
             {
                 fault ??= g.Fault;
             }
-            else if (g.Result == Results.Draw)
-            {
-                draws++;
-            }
-            else if (g.Result == Results.Win)
-            {
-                wins++;
-            }
             else
             {
-                losses++;
+                Tally(g.Result);
             }
         }
 
@@ -133,19 +141,7 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
                             return;
                         }
 
-                        if (result.IsDraw)
-                        {
-                            draws++;
-                        }
-                        else if (result.Winner == candidateSeat)
-                        {
-                            wins++;
-                        }
-                        else
-                        {
-                            losses++;
-                        }
-
+                        Tally(Results.For(result, candidateSeat));
                         if (wins + losses + draws >= settings.PartiesMin)
                         {
                             decision = sprt.Decide(wins, losses);
