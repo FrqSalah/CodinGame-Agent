@@ -24,21 +24,21 @@ public static class Verdicts
 
 public sealed record TrialVerdict(string Verdict, string Reason);
 
-/// <summary>Un candidat écrit hors de la ferme : son source, son idée en une ligne et sa note.</summary>
+/// <summary>A candidate written outside the farm: its source, its idea in one line and its note.</summary>
 public sealed record GivenCandidate(string Source, string Idea, string Note);
 
 /// <summary>
-/// Un essai : le penseur écrit une note, le codeur l'applique, le programme compile, fait
-/// jouer le candidat contre le champion dans le simulateur, puis confirme sur CodinGame.
-/// Seul un calcul décide si le candidat est meilleur ; l'IA ne fait que proposer.
+/// A trial: the thinker writes a note, the coder applies it, the program builds it, plays
+/// the candidate against the champion in the simulator, then confirms on CodinGame.
+/// Only a computation decides whether the candidate is better; the AI only proposes.
 /// </summary>
 public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner agents, ILogger log)
 {
     /// <param name="rejudge">
-    /// Numéro d'un essai dont le candidat est rejugé tel quel (duel, confirmation, promotion),
-    /// sans repasser par le penseur ni le codeur. Le rejugement est un nouvel essai du journal.
+    /// Number of a trial whose candidate is judged again as it is (duel, confirmation, promotion),
+    /// without going through the thinker or the coder again. The rejudge is a new trial in the journal.
     /// </param>
-    /// <param name="given">Candidat fourni de l'extérieur (commande <c>juger</c>), jugé de la même façon.</param>
+    /// <param name="given">A candidate given from outside (command <c>juger</c>), judged the same way.</param>
     /// <param name="resume">
     /// An open trial that a stop interrupted (<see cref="Journal.ResumableTrial"/>): its candidate is
     /// judged again from the duel games already journaled, under the same trial number.
@@ -47,7 +47,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     {
         var cfg = ctx.Config;
         var journal = ctx.Journal;
-        var championHash = journal.ChampionHash() ?? throw new InvalidOperationException("Aucun champion.");
+        var championHash = journal.ChampionHash() ?? throw new InvalidOperationException("No champion.");
         var championSource = journal.BotSource(championHash)!;
         var id = resume ?? journal.StartTrial(championHash, Label(cfg.Agents.Penseur), Label(cfg.Agents.Codeur));
         Telemetry.SetTrialNumber(id);
@@ -56,7 +56,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         activity?.SetTag("pipeline", ctx.Name);
         activity?.SetTag("essai", id);
         using var scope = log.BeginScope(new Dictionary<string, object> { ["pipeline"] = ctx.Name, ["essai"] = id });
-        log.LogInformation("Essai {Essai} : {Debut} (champion {Champion})", id, resume is null ? "début" : "reprise après un arrêt", championHash);
+        log.LogInformation("Trial {Essai}: {Debut} (champion {Champion})", id, resume is null ? "start" : "resumed after a stop", championHash);
 
         var dir = Path.Combine(ctx.Paths.Trials, id.ToString("D4", CultureInfo.InvariantCulture));
         TrialVerdict verdict;
@@ -80,7 +80,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         journal.FinishTrial(id, verdict.Verdict, verdict.Reason, duel?.Wins ?? 0, duel?.Losses ?? 0, duel?.Draws ?? 0, duel?.Llr);
         Telemetry.Trials.Add(1, new KeyValuePair<string, object?>("verdict", verdict.Verdict));
         activity?.SetTag("verdict", verdict.Verdict);
-        log.LogInformation("Essai {Essai} : {Verdict} — {Raison}", id, verdict.Verdict, verdict.Reason);
+        log.LogInformation("Trial {Essai}: {Verdict} — {Raison}", id, verdict.Verdict, verdict.Reason);
 
         if (rejudge is null && given is null && verdict.Verdict != Verdicts.Kept && journal.NonKeptSinceLastChange() >= cfg.Boucle.RejetsAvantRegardNeuf)
         {
@@ -99,7 +99,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var rules = ReadOrEmpty(ctx.Paths.Rules);
         var engine = ReadOrEmpty(ctx.Paths.EngineNotes);
 
-        // 1. Penseur : une idée, écrite avant tout code.
+        // 1. Thinker: an idea, written before any code.
         var thinkDir = Path.Combine(dir, "penseur");
         var thinkPrompt = await WriteWorkspaceAsync(thinkDir, "penseur", ct,
             ("RULES.md", rules),
@@ -114,7 +114,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var think = await AskAsync(id, thinkRequest, ct);
         if (!think.Success || string.IsNullOrWhiteSpace(think.Response))
         {
-            return (new TrialVerdict(Verdicts.AgentFailure, $"penseur : {think.Error ?? "réponse vide"}"), null);
+            return (new TrialVerdict(Verdicts.AgentFailure, $"thinker: {think.Error ?? "empty answer"}"), null);
         }
 
         // A note the coder could not use is asked again once, with what is wrong in it.
@@ -123,12 +123,12 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var problems = NoteProblems(note, thinkTask, cfg.Boucle.MotsNoteMax);
         if (problems.Count > 0)
         {
-            log.LogWarning("Essai {Essai} : note du penseur refusée ({Problemes}), nouvelle demande", id, string.Join(" ; ", problems));
+            log.LogWarning("Trial {Essai}: thinker's note refused ({Problemes}), asking again", id, string.Join("; ", problems));
             await File.WriteAllTextAsync(Path.Combine(dir, "note-refusee.md"), think.Response, ct);
             think = await AskAsync(id, thinkRequest with { Prompt = thinkPrompt + Refusal(problems) }, ct);
             if (!think.Success || string.IsNullOrWhiteSpace(think.Response))
             {
-                return (new TrialVerdict(Verdicts.AgentFailure, $"penseur : {think.Error ?? "réponse vide"}"), null);
+                return (new TrialVerdict(Verdicts.AgentFailure, $"thinker: {think.Error ?? "empty answer"}"), null);
             }
 
             note = AnswerOf(think.Response.Trim());
@@ -139,13 +139,13 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         await File.WriteAllTextAsync(Path.Combine(dir, "note.md"), note, ct);
         journal.SetTrialNote(id, idea, note);
         journal.SetTrialTarget(id, TargetOf(note));
-        log.LogInformation("Essai {Essai} : idée — {Idee}", id, idea);
+        log.LogInformation("Trial {Essai}: idea — {Idee}", id, idea);
         if (problems.Count > 0)
         {
-            return (new TrialVerdict(Verdicts.BadNote, $"note du penseur refusée deux fois : {string.Join(" ; ", problems)}"), null);
+            return (new TrialVerdict(Verdicts.BadNote, $"thinker's note refused twice: {string.Join("; ", problems)}"), null);
         }
 
-        // 2. Codeur : applique la note, et rien d'autre.
+        // 2. Coder: applies the note, and nothing else.
         var codeDir = Path.Combine(dir, "codeur");
         var codePrompt = await WriteWorkspaceAsync(codeDir, "codeur", ct,
             ("NOTE.md", note),
@@ -157,21 +157,21 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var candidate = ReadOrEmpty(Path.Combine(codeDir, botFile));
         if (!code.Success)
         {
-            return (new TrialVerdict(Verdicts.AgentFailure, $"codeur : {code.Error}"), null);
+            return (new TrialVerdict(Verdicts.AgentFailure, $"coder: {code.Error}"), null);
         }
 
         if (string.IsNullOrWhiteSpace(candidate) || Normalize(candidate) == Normalize(championSource))
         {
-            return (new TrialVerdict(Verdicts.AgentFailure, "codeur : le bot n'a pas été modifié"), null);
+            return (new TrialVerdict(Verdicts.AgentFailure, "coder: the bot was not modified"), null);
         }
 
-        // 3. Compilation, avec quelques retours au codeur si besoin.
+        // 3. Build, going back to the coder a few times if needed.
         var corrections = 0;
         var build = await ctx.Builder.BuildAsync(candidate, ct);
         while (!build.Success && corrections < cfg.Boucle.CorrectionsCompilationMax)
         {
             corrections++;
-            log.LogInformation("Essai {Essai} : erreur de compilation, correction {N}", id, corrections);
+            log.LogInformation("Trial {Essai}: build error, fix {N}", id, corrections);
             var fixPrompt = await WriteWorkspaceAsync(codeDir, "codeur", ct,
                 ("NOTE.md", note),
                 ("ENGINE.md", engine),
@@ -200,8 +200,8 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         {
             var (outcome, measures) = await LabAsync(build.Executable!, championSource, ct);
             var rate = outcome.Games == 0 ? 0 : (outcome.Wins + 0.5 * outcome.Draws) / outcome.Games;
-            log.LogInformation("Essai {Essai} : laboratoire {Tour} — {V} V / {D} D{Faute}", id, round + 1, outcome.Wins, outcome.Losses,
-                outcome.CandidateFault is null ? "" : $", faute : {outcome.CandidateFault}");
+            log.LogInformation("Trial {Essai}: lab {Tour} — {V} W / {D} L{Faute}", id, round + 1, outcome.Wins, outcome.Losses,
+                outcome.CandidateFault is null ? "" : $", fault: {outcome.CandidateFault}");
             if (round >= lab.RevisionsMax || (outcome.CandidateFault is null && rate >= lab.SeuilRevision))
             {
                 break;
@@ -218,14 +218,14 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
             var revised = ReadOrEmpty(Path.Combine(codeDir, botFile));
             if (!revision.Success || string.IsNullOrWhiteSpace(revised) || Normalize(revised) == Normalize(candidate))
             {
-                log.LogInformation("Essai {Essai} : le codeur garde sa version", id);
+                log.LogInformation("Trial {Essai}: the coder keeps its version", id);
                 break;
             }
 
             var revisedBuild = await ctx.Builder.BuildAsync(revised, ct);
             if (!revisedBuild.Success)
             {
-                log.LogInformation("Essai {Essai} : la version corrigée ne compile pas, la précédente est gardée", id);
+                log.LogInformation("Trial {Essai}: the revised version does not build, the previous one is kept", id);
                 break;
             }
 
@@ -290,7 +290,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     }
 
     /// <summary>
-    /// Rejuge le candidat d'un essai passé contre le champion actuel. Against the same champion, the
+    /// Judges again the candidate of a past trial against the current champion. Against the same champion, the
     /// duel goes on from that trial's games: the same pair on the same seeds, already measured.
     /// </summary>
     private async Task<(TrialVerdict, DuelOutcome?)> RejudgeStepsAsync(
@@ -301,25 +301,25 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var candidate = hash is null ? null : journal.BotSource(hash);
         if (candidate is null)
         {
-            throw new InvalidOperationException($"L'essai {of} n'a pas de candidat dans le journal.");
+            throw new InvalidOperationException($"Trial {of} has no candidate in the journal.");
         }
 
         var played = journal.TrialChampion(of) == championHash ? journal.LocalGames(of) : null;
-        return await JudgeGivenAsync(id, new GivenCandidate(candidate, $"Rejugement de l'essai {of} : {idea}", note ?? ""), championHash, championSource, ct, played);
+        return await JudgeGivenAsync(id, new GivenCandidate(candidate, $"Rejudge of trial {of}: {idea}", note ?? ""), championHash, championSource, ct, played);
     }
 
     /// <summary>Judges again the candidate of an interrupted trial, from the duel games it already played.</summary>
     private async Task<(TrialVerdict, DuelOutcome?)> ResumeStepsAsync(long id, string championHash, string championSource, CancellationToken ct)
     {
-        var hash = ctx.Journal.TrialCandidate(id).Hash ?? throw new InvalidOperationException($"L'essai {id} n'a pas de candidat dans le journal.");
-        var candidate = ctx.Journal.BotSource(hash) ?? throw new InvalidOperationException($"Le source du candidat {hash} manque au journal.");
+        var hash = ctx.Journal.TrialCandidate(id).Hash ?? throw new InvalidOperationException($"Trial {id} has no candidate in the journal.");
+        var candidate = ctx.Journal.BotSource(hash) ?? throw new InvalidOperationException($"The source of candidate {hash} is missing from the journal.");
         var build = await ctx.Builder.BuildAsync(candidate, ct);
         return build.Success
             ? await JudgeAsync(id, hash, candidate, build.Executable!, championHash, championSource, ct, ctx.Journal.LocalGames(id))
             : (new TrialVerdict(Verdicts.NoCompile, Clip(build.Errors, 300)), null);
     }
 
-    /// <summary>Juge un candidat fourni tel quel : mêmes étapes et mêmes seuils que pour un candidat des agents.</summary>
+    /// <summary>Judges a given candidate as it is: the same steps and thresholds as for a candidate of the agents.</summary>
     private async Task<(TrialVerdict, DuelOutcome?)> JudgeGivenAsync(
         long id, GivenCandidate given, string championHash, string championSource, CancellationToken ct,
         IReadOnlyList<PlayedGame>? played = null)
@@ -329,10 +329,10 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         journal.SaveBot(hash, given.Source);
         journal.SetTrialNote(id, given.Idea, given.Note);
         journal.SetTrialCandidate(id, hash, 0);
-        log.LogInformation("Essai {Essai} : candidat fourni {Hash} — {Idee}", id, hash, given.Idea);
+        log.LogInformation("Trial {Essai}: given candidate {Hash} — {Idee}", id, hash, given.Idea);
         if (hash == championHash)
         {
-            return (new TrialVerdict(Verdicts.Rejected, "ce candidat est déjà le champion"), null);
+            return (new TrialVerdict(Verdicts.Rejected, "this candidate is already the champion"), null);
         }
 
         var build = await ctx.Builder.BuildAsync(given.Source, ct);
@@ -342,8 +342,8 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     }
 
     /// <summary>
-    /// Duel local jusqu'au verdict du test séquentiel, confirmation sur CodinGame, puis promotion
-    /// et soumission. Seul ce calcul décide si un candidat devient champion.
+    /// Local duel until the sequential test decides, confirmation on CodinGame, then promotion
+    /// and submission. Only this computation decides whether a candidate becomes champion.
     /// </summary>
     private async Task<(TrialVerdict, DuelOutcome?)> JudgeAsync(
         long id, string hash, string candidate, string candidateExe, string championHash, string championSource, CancellationToken ct,
@@ -353,11 +353,11 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var journal = ctx.Journal;
         var botFile = cfg.Bot.Fichier;
 
-        // 4. Duel dans le simulateur, jusqu'à ce que le test séquentiel tranche.
+        // 4. Duel in the simulator, until the sequential test decides.
         var championBuild = await ctx.Builder.BuildAsync(championSource, ct);
         if (!championBuild.Success)
         {
-            throw new InvalidOperationException($"Le champion ne compile plus : {Clip(championBuild.Errors, 300)}");
+            throw new InvalidOperationException($"The champion no longer builds: {Clip(championBuild.Errors, 300)}");
         }
 
         DuelOutcome duel;
@@ -383,13 +383,13 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
 
         if (duel.CandidateFault is not null)
         {
-            return (new TrialVerdict(Verdicts.Fault, $"simulateur : {duel.CandidateFault}"), duel);
+            return (new TrialVerdict(Verdicts.Fault, $"simulator: {duel.CandidateFault}"), duel);
         }
 
-        var score = $"{duel.Wins} V / {duel.Losses} D / {duel.Draws} N contre le champion, LLR {duel.Llr.ToString("F2", CultureInfo.InvariantCulture)}";
+        var score = $"{duel.Wins} W / {duel.Losses} L / {duel.Draws} D against the champion, LLR {duel.Llr.ToString("F2", CultureInfo.InvariantCulture)}";
         if (duel.Decision != SprtDecision.Better)
         {
-            return (new TrialVerdict(Verdicts.Rejected, $"pas d'amélioration mesurée : {score}"), duel);
+            return (new TrialVerdict(Verdicts.Rejected, $"no measured improvement: {score}"), duel);
         }
 
         if (ChampionChanged(championHash, score) is { } changed)
@@ -411,27 +411,27 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
                 var (bench, fault) = await RunBenchAsync(hash, candidateExe, championHash, championBuild.Executable!, benchExes, ct);
                 if (fault is not null)
                 {
-                    return (new TrialVerdict(Verdicts.Fault, $"banc : {fault}"), duel);
+                    return (new TrialVerdict(Verdicts.Fault, $"bench: {fault}"), duel);
                 }
 
                 var n = bench.Cases;
-                var line = $"banc ({string.Join(", ", benchExes.Keys)}) : candidat {bench.CandidateWins}/{n}, champion {bench.ChampionWins}/{n} (+{bench.Plus} / -{bench.Minus})";
-                log.LogInformation("Essai {Essai} : {Banc}", id, line);
+                var line = $"bench ({string.Join(", ", benchExes.Keys)}): candidate {bench.CandidateWins}/{n}, champion {bench.ChampionWins}/{n} (+{bench.Plus} / -{bench.Minus})";
+                log.LogInformation("Trial {Essai}: {Banc}", id, line);
                 if (Confirmation.ClearlyWorse(bench.Plus, bench.Minus, cfg.Banc.Alpha))
                 {
                     var chance = Confirmation.SignTest(bench.Plus, bench.Minus).ToString("P0", CultureInfo.InvariantCulture);
                     return (new TrialVerdict(Verdicts.Rejected,
-                        $"meilleur que le champion mais nettement moins bon que lui contre le banc (hasard : {chance}) : {score} ; {line}"), duel);
+                        $"better than the champion but clearly worse than it against the bench (chance: {chance}): {score}; {line}"), duel);
                 }
 
-                score += $" ; {line}";
+                score += $"; {line}";
                 Telemetry.SetBenchWinRate((double)bench.CandidateWins / n);
             }
         }
 
-        // 6. Confirmation sur CodinGame : le vrai moteur, le vrai compilateur, les vraies limites de temps,
-        //    contre de vrais joueurs classés juste au-dessus de nous (api.confirmation_joueurs). Le candidat
-        //    rejoue exactement les circuits du champion contre chaque adversaire. It is rejected on a
+        // 6. Confirmation on CodinGame: the real engine, the real compiler, the real time limits,
+        //    against real players ranked just above us (api.confirmation_joueurs). The candidate
+        //    replays exactly the champion's maps against each opponent. It is rejected on a
         //    fault, or when it does clearly worse than the champion (Confirmation.ClearlyWorse).
         var k = cfg.Api.PartiesConfirmation;
         if (k > 0)
@@ -454,23 +454,23 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
                 var faults = candidateGames.Count(g => g.Fault);
                 var (plus, minus, candWins, champWins) = Confirmation.Compare(championGames, candidateGames);
                 var n = candidateGames.Count;
-                var who = cfg.Api.ConfirmationJoueurs > 0 ? $"{opponents.Count} joueurs classés au-dessus" : cfg.Api.Adversaire;
-                var line = $"sur CodinGame contre {who} : candidat {candWins}/{n}, champion {champWins}/{n} (+{plus} / -{minus})";
-                log.LogInformation("Essai {Essai} : {Confirmation}", id, line);
+                var who = cfg.Api.ConfirmationJoueurs > 0 ? $"{opponents.Count} players ranked above" : cfg.Api.Adversaire;
+                var line = $"on CodinGame against {who}: candidate {candWins}/{n}, champion {champWins}/{n} (+{plus} / -{minus})";
+                log.LogInformation("Trial {Essai}: {Confirmation}", id, line);
                 if (faults > 0)
                 {
-                    return (new TrialVerdict(Verdicts.Fault, $"CodinGame : {faults} partie(s) en faute (plantage, temps ou coup invalide)"), duel);
+                    return (new TrialVerdict(Verdicts.Fault, $"CodinGame: {faults} faulty game(s) (crash, timeout or invalid output)"), duel);
                 }
 
                 if (cfg.Api.ConfirmationJoueurs > 0 && Confirmation.ClearlyWorse(plus, minus, cfg.Api.ConfirmationAlpha))
                 {
                     var chance = Confirmation.SignTest(plus, minus).ToString("P0", CultureInfo.InvariantCulture);
                     return (new TrialVerdict(Verdicts.Rejected,
-                        $"meilleur que le champion en local mais nettement moins bon que lui contre de vrais joueurs (hasard : {chance}) : {score} ; {line}"), duel);
+                        $"better than the champion locally but clearly worse than it against real players (chance: {chance}): {score}; {line}"), duel);
                 }
 
                 Telemetry.SetChampionScore(candWins, n);
-                score += $" ; {line}";
+                score += $"; {line}";
             }
         }
 
@@ -485,8 +485,8 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         {
             var submission = await api.SubmitAsync(cfg.Jeu, cfg.Langage, candidate, ct);
             journal.SetChampionSubmission(submission);
-            log.LogInformation("Essai {Essai} : nouveau champion soumis au classement (soumission {Soumission})", id, submission);
-            score += $" ; soumis au classement ({submission})";
+            log.LogInformation("Trial {Essai}: new champion submitted to the leaderboard (submission {Soumission})", id, submission);
+            score += $"; submitted to the leaderboard ({submission})";
         }
 
         return (new TrialVerdict(Verdicts.Kept, score), duel);
@@ -500,13 +500,13 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     private TrialVerdict? ChampionChanged(string measuredAgainst, string score) =>
         ctx.Journal.ChampionHash() is { } now && now != measuredAgainst
             ? new TrialVerdict(Verdicts.Rejected,
-                $"meilleur que le champion {measuredAgainst}, mais le champion est devenu {now} pendant l'essai : à rejuger contre lui ; {score}")
+                $"better than champion {measuredAgainst}, but the champion became {now} during the trial: to rejudge against it; {score}")
             : null;
 
-    /// <summary>Résultat du banc : situations comparées, gagnées par chacun, et écart situation par situation.</summary>
+    /// <summary>Bench result: cases compared, cases won by each, and the case-by-case difference.</summary>
     private sealed record BenchOutcome(int Cases, int CandidateWins, int ChampionWins, int Plus, int Minus);
 
-    /// <summary>Fait jouer le banc au champion (résultats gardés au journal) puis au candidat, et les compare.</summary>
+    /// <summary>Plays the bench with the champion (results kept in the journal), then with the candidate, and compares them.</summary>
     private async Task<(BenchOutcome Outcome, string? CandidateFault)> RunBenchAsync(
         string hash, string candidateExe, string championHash, string championExe, IReadOnlyDictionary<string, string> exes, CancellationToken ct)
     {
@@ -515,7 +515,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         Telemetry.SetBenchWinRate((double)cases.Count(c => champion[c] == Results.Win) / cases.Count);
 
         string? fault = null;
-        var candidate = await ctx.PlayBenchAsync(hash, candidateExe, exes, (c, r) => fault ??= $"contre {c.Opponent} : {r.Detail}", log, ct);
+        var candidate = await ctx.PlayBenchAsync(hash, candidateExe, exes, (c, r) => fault ??= $"against {c.Opponent}: {r.Detail}", log, ct);
         if (fault is not null)
         {
             return (new BenchOutcome(cases.Count, 0, 0, 0, 0), fault);
@@ -539,19 +539,19 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         {
             if (waited >= MaxQuotaWait)
             {
-                throw new QuotaExhaustedException($"Confirmation impossible : {shortfall}", TimeSpan.FromMinutes(30));
+                throw new QuotaExhaustedException($"Confirmation impossible: {shortfall}", TimeSpan.FromMinutes(30));
             }
 
-            log.LogInformation("Confirmation : {Manque}, nouvelle vérification dans 5 min", shortfall);
+            log.LogInformation("Confirmation: {Manque}, checking again in 5 min", shortfall);
             await Task.Delay(TimeSpan.FromMinutes(5), ct);
             waited += TimeSpan.FromMinutes(5);
         }
     }
 
     /// <summary>
-    /// Adversaires de la confirmation : des joueurs classés au-dessus de nous, choisis par une règle
-    /// fixe (<see cref="Confirmation.PickOpponents"/>), ou <c>api.adversaire</c> si aucun n'est demandé
-    /// ou si le classement est indisponible.
+    /// Opponents of the confirmation: players ranked above us, picked by a fixed rule
+    /// (<see cref="Confirmation.PickOpponents"/>), or <c>api.adversaire</c> when none is asked for
+    /// or the leaderboard is unavailable.
     /// </summary>
     private async Task<IReadOnlyList<string>> ConfirmationOpponentsAsync(CancellationToken ct)
     {
@@ -566,15 +566,15 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         var picked = me is null ? [] : Confirmation.PickOpponents(players, me.LeagueRank, cfg.ConfirmationJoueurs, cfg.ConfirmationRangsAuDessus);
         if (picked.Count == 0)
         {
-            log.LogWarning("Confirmation : aucun joueur à affronter (classement indisponible), repli sur {Adversaire}", cfg.Adversaire);
+            log.LogWarning("Confirmation: no player to face (leaderboard unavailable), falling back on {Adversaire}", cfg.Adversaire);
             return [cfg.Adversaire];
         }
 
-        log.LogInformation("Confirmation contre {N} joueurs classés au-dessus du rang {Rang} : {Agents}", picked.Count, me!.LeagueRank, string.Join(", ", picked));
+        log.LogInformation("Confirmation against {N} players ranked above rank {Rang}: {Agents}", picked.Count, me!.LeagueRank, string.Join(", ", picked));
         return picked;
     }
 
-    /// <summary>Joue des parties de test sur CodinGame : une par option donnée (null = circuit tiré au hasard).</summary>
+    /// <summary>Plays test games on CodinGame: one per given option (null = a random map).</summary>
     private async Task<List<ApiGameEntry>> PlayApiGamesAsync(
         string hash, string source, string opponent, IReadOnlyList<string?> options, long? trialId, CancellationToken ct)
     {
@@ -584,14 +584,14 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
             var result = await api.PlayTestGameAsync(ctx.Config.Jeu, ctx.Config.Langage, source, opponent, option, ct);
             if (result.Log is null)
             {
-                log.LogWarning("Partie de test non jouée ({Failure}) : nouvel essai dans une minute", result.Failure);
+                log.LogWarning("Test game not played ({Failure}): trying again in a minute", result.Failure);
                 await Task.Delay(TimeSpan.FromMinutes(1), ct);
                 result = await api.PlayTestGameAsync(ctx.Config.Jeu, ctx.Config.Langage, source, opponent, option, ct);
             }
 
             if (result.Log is null)
             {
-                throw new CodinGameException($"Partie de test impossible : {result.Failure}");
+                throw new CodinGameException($"Test game impossible: {result.Failure}");
             }
 
             var entry = new ApiGameEntry(result.Log.GameId, hash, opponent, result.Log.Options,
@@ -604,11 +604,11 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         return games;
     }
 
-    /// <summary>Après plusieurs rejets de suite : un autre modèle relit tout et propose une autre direction.</summary>
+    /// <summary>After several rejections in a row: another model reads everything again and proposes another direction.</summary>
     private async Task FreshLookAsync(long id, string dir, string championSource, CancellationToken ct)
     {
         var cfg = ctx.Config;
-        log.LogInformation("Essai {Essai} : {N} essais sans promotion, appel du regard neuf", id, cfg.Boucle.RejetsAvantRegardNeuf);
+        log.LogInformation("Trial {Essai}: {N} trials without promotion, calling the fresh look", id, cfg.Boucle.RejetsAvantRegardNeuf);
         var lookDir = Path.Combine(dir, "regard-neuf");
         var lookPrompt = await WriteWorkspaceAsync(lookDir, "regard_neuf", ct,
             ("RULES.md", ReadOrEmpty(ctx.Paths.Rules)),
@@ -624,17 +624,17 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         {
             await File.WriteAllTextAsync(ctx.Paths.Orientation, look.Response.Trim(), ct);
             ctx.Journal.AddOrientation(id, look.Response.Trim());
-            log.LogInformation("Essai {Essai} : nouvelle orientation écrite", id);
+            log.LogInformation("Trial {Essai}: new orientation written", id);
         }
         else
         {
-            log.LogWarning("Essai {Essai} : le regard neuf a échoué : {Erreur}", id, look.Error);
+            log.LogWarning("Trial {Essai}: the fresh look failed: {Erreur}", id, look.Error);
         }
     }
 
     /// <summary>
-    /// Appel d'un agent dont la réponse est le produit (penseur, regard neuf). Antigravity rend
-    /// parfois un succès sans aucun texte : on relance alors, dans la limite de la configuration.
+    /// Call of an agent whose answer is the product (thinker, fresh look). Antigravity sometimes
+    /// returns a success without any text: the agent is then asked again, within the configured limit.
     /// </summary>
     private async Task<AgentResult> AskAsync(long id, AgentRequest request, CancellationToken ct)
     {
@@ -643,7 +643,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         for (var retry = 0; retry < ctx.Config.Boucle.RelancesReponseVide
              && result.Success && string.IsNullOrWhiteSpace(result.Response); retry++)
         {
-            log.LogWarning("Essai {Essai} : réponse vide du {Role}, relance {N} — sortie de l'outil : {Diagnostic}",
+            log.LogWarning("Trial {Essai}: empty answer from {Role}, retry {N} — tool output: {Diagnostic}",
                 id, request.Role, retry + 1, result.Diagnostic);
             result = await agents.RunAsync(request, ct);
             Record(id, request, result);
@@ -651,17 +651,17 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
 
         if (result.Success && string.IsNullOrWhiteSpace(result.Response))
         {
-            log.LogWarning("Essai {Essai} : réponse encore vide du {Role} — sortie de l'outil : {Diagnostic}", id, request.Role, result.Diagnostic);
+            log.LogWarning("Trial {Essai}: still an empty answer from {Role} — tool output: {Diagnostic}", id, request.Role, result.Diagnostic);
         }
 
         return result;
     }
 
     /// <summary>
-    /// Prépare le dossier de l'agent et renvoie sa consigne. Les documents sont recopiés dans la
-    /// consigne elle-même : chaque lecture de fichier par l'agent renverrait tout le contexte au
-    /// modèle, et une lecture hors du dossier ferait échouer le run. Les fichiers restent écrits
-    /// dans le dossier, pour l'audit et pour les consignes trop longues (Antigravity les lit alors).
+    /// Prepares the agent's folder and returns its prompt. The documents are copied into the
+    /// prompt itself: each file read by the agent would send the whole context to the model
+    /// again, and a read outside the folder would fail the run. The files are still written
+    /// in the folder, for the audit and for prompts that are too long (Antigravity reads them then).
     /// </summary>
     private async Task<string> WriteWorkspaceAsync(string dir, string role, CancellationToken ct, params (string Name, string Content)[] files)
     {
@@ -689,7 +689,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         return prompt.ToString();
     }
 
-    /// <summary>Résumé du journal donné aux agents : les derniers essais, puis toutes les idées déjà jetées.</summary>
+    /// <summary>Summary of the journal given to the agents: the latest trials, then all the ideas already rejected.</summary>
     private string History(int recent)
     {
         var all = ctx.Journal.AllTrials();
@@ -732,7 +732,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
             sb.Append("\n## Ideas already tried without success\n\n");
             foreach (var t in rejected)
             {
-                sb.Append(CultureInfo.InvariantCulture, $"- #{t.Id} ({t.Verdict}) : {Cell(t.Idea)}\n");
+                sb.Append(CultureInfo.InvariantCulture, $"- #{t.Id} ({t.Verdict}): {Cell(t.Idea)}\n");
             }
         }
 
@@ -746,7 +746,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     /// <summary>
     /// The thinker's answer without its draft: a model sometimes sends its reasoning before the
     /// answer, with earlier versions and the format of the prompt quoted. The answer starts at the
-    /// last « IDEA: » label (with its markdown); a response without the label is kept whole.
+    /// last "IDEA:" label (with its markdown); a response without the label is kept whole.
     /// </summary>
     public static string AnswerOf(string response)
     {
@@ -764,7 +764,7 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
         return response[start..].Trim();
     }
 
-    /// <summary>The cause a note aims at: the first word after « TARGET: » (or on the next line), if it names a known cause.</summary>
+    /// <summary>The cause a note aims at: the first word after "TARGET:" (or on the next line), if it names a known cause.</summary>
     public static string? TargetOf(string note)
     {
         var lines = note.Split('\n').Select(l => l.Trim().Trim('*', '`').Trim().TrimStart('#', '-', ' ')).ToList();
@@ -789,8 +789,8 @@ public sealed class Trial(PipelineContext ctx, CodinGameClient api, IAgentRunner
     }
 
     /// <summary>
-    /// L'idée d'une note : le texte après « IDEE : », sur la même ligne ou, si le modèle est passé
-    /// à la ligne, sur la première ligne non vide qui suit.
+    /// The idea of a note: the text after "IDEA:", on the same line or, if the model went to the
+    /// next line, on the first non-empty line after it.
     /// </summary>
     public static string IdeaOf(string note) =>
         Clip(LabeledIdea(note) ?? note.Split('\n').Select(l => l.Trim().Trim('*').Trim()).FirstOrDefault(l => l.Length > 0) ?? "", 200);

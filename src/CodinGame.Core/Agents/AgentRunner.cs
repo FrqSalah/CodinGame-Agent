@@ -10,7 +10,7 @@ namespace CodinGame.Core.Agents;
 
 public sealed record AgentRequest(string Role, AgentRole Settings, string WorkDirectory, string Prompt, TimeSpan? BlockFor = null);
 
-/// <param name="Diagnostic">Sortie technique de l'outil sans le texte de la réponse (statut, tokens, raison de fin).</param>
+/// <param name="Diagnostic">Technical output of the tool without the answer's text (status, tokens, finish reason).</param>
 public sealed record AgentResult(bool Success, string Response, string? Error, double Seconds, long Tokens, string Diagnostic = "", string? Model = null);
 
 public enum AgentAvailability
@@ -22,23 +22,23 @@ public enum AgentAvailability
 
 public sealed record AgentStatus(AgentAvailability Availability, IReadOnlyList<string> Models, string Detail);
 
-/// <summary>Seule voie pour lancer un outil d'IA.</summary>
+/// <summary>The only way to run an AI tool.</summary>
 public interface IAgentRunner
 {
     Task<AgentResult> RunAsync(AgentRequest request, CancellationToken ct);
 
     Task<AgentStatus> CheckAsync(CancellationToken ct);
 
-    /// <summary>Rend un dossier de travail accessible à l'utilisateur de l'agent.</summary>
+    /// <summary>Makes a work folder reachable by the agent's user.</summary>
     Task GrantAsync(string directory, CancellationToken ct);
 }
 
 /// <summary>
-/// Antigravity CLI (<c>agy</c>) en mode sans écran. Trois règles :
-/// le code de sortie ne prouve rien (seul le statut JSON compte, et l'appelant vérifie
-/// ce qui a été produit) ; la durée est bornée par ce programme, qui tue le processus ;
-/// avec <c>FARM_AGENT_USER</c>, l'agent tourne sous un autre utilisateur, qui ne peut
-/// pas lire le token CodinGame.
+/// Antigravity CLI (<c>agy</c>) in headless mode. Three rules:
+/// the exit code proves nothing (only the JSON status counts, and the caller checks
+/// what was produced); the duration is bounded by this program, which kills the process;
+/// with <c>FARM_AGENT_USER</c>, the agent runs as another user, who cannot
+/// read the CodinGame token.
 /// </summary>
 public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : IAgentRunner
 {
@@ -59,7 +59,7 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
         var prompt = request.Prompt;
         if (Encoding.UTF8.GetByteCount(prompt) > MaxInlinePromptBytes)
         {
-            log.LogWarning("Consigne du {Role} trop longue pour être passée directement : l'agent lira ses fichiers", request.Role);
+            log.LogWarning("Prompt of the {Role} too long to be passed directly: the agent will read its files", request.Role);
             prompt = Instruction;
         }
 
@@ -83,13 +83,13 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
 
         if (killed)
         {
-            return new AgentResult(false, "", $"durée maximale dépassée ({minutes} min) : processus arrêté", seconds, 0);
+            return new AgentResult(false, "", $"time limit exceeded ({minutes} min): process stopped", seconds, 0);
         }
 
         var envelope = ParseEnvelope(stdout);
         if (envelope is null)
         {
-            return new AgentResult(false, "", $"sortie illisible (code {exit}) : {Tail(stderr)}", seconds, 0);
+            return new AgentResult(false, "", $"unreadable output (code {exit}): {Tail(stderr)}", seconds, 0);
         }
 
         var status = (string?)envelope["status"];
@@ -102,20 +102,20 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
         if (status != "SUCCESS")
         {
             var error = (string?)envelope["error"] ?? Tail(stderr);
-            return new AgentResult(false, response, $"statut {status} : {error}", seconds, tokens);
+            return new AgentResult(false, response, $"status {status}: {error}", seconds, tokens);
         }
 
-        // Sans écran, une action non autorisée est refusée d'office et le run s'arrête sans texte,
-        // tout en annonçant un succès : c'est un échec, et il faut dire lequel.
+        // Headless, an action not allowed is refused outright and the run stops without text,
+        // while reporting a success: it is a failure, and it must say which one.
         if (envelope["denied_actions"] is JsonArray { Count: > 0 } denied)
         {
             var actions = string.Join(", ", denied.Select(d => (string?)d?["action"]).Distinct());
-            return new AgentResult(false, response, $"action refusée par Antigravity ({actions}) : il manque une règle d'autorisation", seconds, tokens);
+            return new AgentResult(false, response, $"action refused by Antigravity ({actions}): a permission rule is missing", seconds, tokens);
         }
 
         if (!string.IsNullOrWhiteSpace(stderr))
         {
-            log.LogDebug("Antigravity ({Role}) a écrit sur sa sortie d'erreur : {Stderr}", request.Role, Tail(stderr));
+            log.LogDebug("Antigravity ({Role}) wrote on its error output: {Stderr}", request.Role, Tail(stderr));
         }
 
         var diagnostic = (JsonObject)envelope.DeepClone();
@@ -131,12 +131,12 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
             var all = stdout + "\n" + stderr;
             if (killed)
             {
-                return new AgentStatus(AgentAvailability.Missing, [], "agy models n'a pas répondu en une minute");
+                return new AgentStatus(AgentAvailability.Missing, [], "agy models did not answer within a minute");
             }
 
             if (all.Contains("sign in", StringComparison.OrdinalIgnoreCase) || all.Contains("authentication", StringComparison.OrdinalIgnoreCase))
             {
-                return new AgentStatus(AgentAvailability.NotLoggedIn, [], "Antigravity n'est pas connecté");
+                return new AgentStatus(AgentAvailability.NotLoggedIn, [], "Antigravity is not logged in");
             }
 
             var models = stdout.Split('\n')
@@ -145,11 +145,11 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
                 .Select(m => m.Groups[1].Value)
                 .Distinct()
                 .ToList();
-            return new AgentStatus(AgentAvailability.Ready, models, $"{models.Count} modèles disponibles");
+            return new AgentStatus(AgentAvailability.Ready, models, $"{models.Count} models available");
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            return new AgentStatus(AgentAvailability.Missing, [], $"agy introuvable : {ex.Message}");
+            return new AgentStatus(AgentAvailability.Missing, [], $"agy not found: {ex.Message}");
         }
     }
 
@@ -171,10 +171,10 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
     }
 
     /// <summary>
-    /// Interdit à l'agent les commandes et le réseau. Hors de son dossier, il ne peut que lire
-    /// <paramref name="readable"/> (les données des pipelines) : sans cela, une simple tentative de
-    /// lecture voisine fait échouer tout le run. Le token reste illisible par les droits Unix.
-    /// À appeler au démarrage : le fichier de réglages d'Antigravity est fusionné, pas remplacé.
+    /// Forbids the agent commands and the network. Outside its folder, it can only read
+    /// <paramref name="readable"/> (the pipelines' data): without it, a mere attempt to read
+    /// next door makes the whole run fail. The token stays unreadable through Unix permissions.
+    /// To call at startup: Antigravity's settings file is merged, not replaced.
     /// </summary>
     public static void EnsurePermissions(string agentHome, IEnumerable<string> readable)
     {
@@ -224,7 +224,7 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
 
         if (_agentUser is not null)
         {
-            // L'agent ne voit que son propre environnement : rien des variables de la ferme.
+            // The agent sees only its own environment: none of the farm's variables.
             info.FileName = "setpriv";
             foreach (var a in new[] { $"--reuid={_agentUser}", $"--regid={_agentUser}", "--init-groups", "--", "agy" })
             {
@@ -272,7 +272,7 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
         return (process.ExitCode, await stdout, await stderr, killed);
     }
 
-    /// <summary>La sortie JSON est la dernière ligne qui commence par « { ».</summary>
+    /// <summary>The JSON output is the last line that starts with "{".</summary>
     private static JsonObject? ParseEnvelope(string stdout)
     {
         foreach (var line in stdout.Split('\n').Reverse())
@@ -286,12 +286,12 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
                 }
                 catch (JsonException)
                 {
-                    // Ligne qui n'est pas l'enveloppe : on continue.
+                    // A line that is not the envelope: go on.
                 }
             }
         }
 
-        // Enveloppe sur plusieurs lignes : on tente depuis la première accolade.
+        // Envelope over several lines: try from the first brace.
         var start = stdout.IndexOf('{');
         if (start >= 0)
         {
@@ -301,7 +301,7 @@ public sealed partial class AntigravityRunner(ILogger<AntigravityRunner> log) : 
             }
             catch (JsonException)
             {
-                // Pas de JSON exploitable.
+                // No usable JSON.
             }
         }
 

@@ -11,16 +11,16 @@ permissions:
 
 jobs:
   build:
-    name: Compilation, tests et image
+    name: Build, tests and image
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # L'image compile la solution et joue les tests, parties réelles avec le moteur comprises.
-      - name: Image Docker (compilation + tests)
+      # The image builds the solution and runs the tests, real games with the engine included.
+      - name: Docker image (build + tests)
         run: docker build -t codingame-farm:ci .
 
   deploy:
-    name: Publier pour le VPS
+    name: Publish for the VPS
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -28,6 +28,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      # Le VPS suit la branche « deploy » : elle n'avance que sur un commit validé.
-      - name: Avancer la branche deploy
+      # The VPS follows the "deploy" branch: it only moves to a validated commit.
+      - name: Move the deploy branch forward
         run: git push --force origin HEAD:refs/heads/deploy

@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <UserSecretsId>47dad0ef-3de7-4ef2-8767-735810424643</UserSecretsId>
-    <!-- Lanceur local seulement : les fonctions du paquet CLI d'Aspire ne servent pas ici. -->
+    <!-- Local launcher only: the features of the Aspire CLI package are not used here. -->
     <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
   </PropertyGroup>
 

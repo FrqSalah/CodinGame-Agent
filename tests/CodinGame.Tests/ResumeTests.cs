@@ -49,11 +49,11 @@ public class ResumeTests
     public async Task A_journaled_fault_ends_the_duel()
     {
         var played = Games(10, 10);
-        played.Add(new PlayedGame(11, 0, Results.Loss, "joueur 0 : pas de réponse à temps"));
+        played.Add(new PlayedGame(11, 0, Results.Loss, "player 0: no answer in time"));
 
         var outcome = await ResumeAsync(played);
 
-        Assert.Equal("joueur 0 : pas de réponse à temps", outcome.CandidateFault);
+        Assert.Equal("player 0: no answer in time", outcome.CandidateFault);
     }
 
     [Fact]

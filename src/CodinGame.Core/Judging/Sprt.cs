@@ -4,17 +4,17 @@ public enum SprtDecision
 {
     Continue,
 
-    /// <summary>Le candidat est meilleur (hypothèse H1 acceptée).</summary>
+    /// <summary>The candidate is better (hypothesis H1 accepted).</summary>
     Better,
 
-    /// <summary>Le candidat n'est pas meilleur (hypothèse H0 acceptée).</summary>
+    /// <summary>The candidate is not better (hypothesis H0 accepted).</summary>
     NotBetter,
 }
 
 /// <summary>
-/// Test séquentiel de Wald sur les victoires et défaites du candidat contre le champion
-/// (méthode standard des moteurs d'échecs). H0 : écart ≤ <paramref name="elo0"/> ;
-/// H1 : écart ≥ <paramref name="elo1"/>. Les égalités ne comptent pas.
+/// Wald's sequential test on the candidate's wins and losses against the champion
+/// (the standard method of chess engines). H0: gap ≤ <paramref name="elo0"/>;
+/// H1: gap ≥ <paramref name="elo1"/>. Draws do not count.
 /// </summary>
 public sealed class Sprt(double elo0, double elo1, double alpha, double beta)
 {
@@ -24,7 +24,7 @@ public sealed class Sprt(double elo0, double elo1, double alpha, double beta)
     public double LowerBound { get; } = Math.Log(beta / (1 - alpha));
     public double UpperBound { get; } = Math.Log((1 - beta) / alpha);
 
-    /// <summary>Rapport de vraisemblance logarithmique après ces résultats.</summary>
+    /// <summary>Log-likelihood ratio after these results.</summary>
     public double Llr(int wins, int losses) => (wins * _winTerm) + (losses * _lossTerm);
 
     public SprtDecision Decide(int wins, int losses)
@@ -35,6 +35,6 @@ public sealed class Sprt(double elo0, double elo1, double alpha, double beta)
              : SprtDecision.Continue;
     }
 
-    /// <summary>Probabilité de victoire attendue pour un écart Elo donné.</summary>
+    /// <summary>Expected win probability for a given Elo gap.</summary>
     public static double Expected(double elo) => 1.0 / (1.0 + Math.Pow(10, -elo / 400.0));
 }

@@ -77,14 +77,14 @@ flowchart LR
 2. **Coder** (Antigravity, Gemini 4 Hydrogen Medium): applies the note to the C++ bot, in one pass.
 3. **Build**: `g++ -std=c++20`; compile errors go back to the coder up to twice.
 4. **Lab**: the farm plays 40 quick games of the candidate against the champion. A fault or a
-   win rate below 45 % goes back to the coder as `LAB.md`, so it can fix a bug in its
+   win rate below 45% goes back to the coder as `LAB.md`, so it can fix a bug in its
    implementation before the expensive judge (at most twice). The agent still runs no command:
    the farm plays the games.
 5. **Local duel**: candidate against champion with the
    [robostac referee](https://github.com/robostac/coders-strike-back-referee), each map played
    from both seats, in parallel, until Wald's SPRT reaches a verdict (H0: 0 Elo, H1: 40 Elo,
    alpha = beta = 0.05), at most 600 games. A duel that reaches this cap while the candidate
-   leads gets a second round with a lower bar (H1: 20 Elo, about 53 % of wins), up to 3,000
+   leads gets a second round with a lower bar (H1: 20 Elo, about 53% of wins), up to 3,000
    games: near the top, gains are small and need many games to be proven.
 6. **Bench**: beating the champion is not enough. Candidate and champion play the same 40 games
    against each of the 3 former champions with the best real scores (`banc.anciens_champions`),
@@ -96,7 +96,7 @@ flowchart LR
    champion each play 8 games against 8 real players ranked up to 60 places above us, on the
    exact same maps. The candidate is rejected on a fault, or when it does clearly worse than the
    champion: on the games only one of them wins, a candidate as good would do that badly at most
-   20 % of the time (sign test, `api.confirmation_alpha`; 5 % before 2026-12-01). One or two games
+   20% of the time (sign test, `api.confirmation_alpha`; 5% before 2026-12-01). One or two games
    apart prove nothing on 64 games; the real score has the last word (step 9). Opponents are picked by a fixed rule,
    not by an AI. Real players are the only opponents that do not play like our own bots, so the
    farm spends on them up to 128 of the 600 test games CodinGame allows a day (24 before

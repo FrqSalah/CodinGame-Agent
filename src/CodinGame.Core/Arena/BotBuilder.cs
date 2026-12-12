@@ -7,14 +7,14 @@ namespace CodinGame.Core.Arena;
 public sealed record BuildResult(bool Success, string? Executable, string Errors);
 
 /// <summary>
-/// Compile le source d'un bot avec la commande de la configuration, et garde
-/// l'exécutable en cache selon l'empreinte du source.
+/// Builds a bot's source with the command of the configuration, and keeps
+/// the executable in a cache by the source's hash.
 /// </summary>
 public sealed class BotBuilder(string cacheDirectory, string commandTemplate, string sourceFileName)
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    /// <summary>Empreinte stable d'un source : identifie un bot partout dans le journal.</summary>
+    /// <summary>Stable hash of a source: identifies a bot everywhere in the journal.</summary>
     public static string Hash(string source) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source.Replace("\r\n", "\n"))))[..16];
 
@@ -53,7 +53,7 @@ public sealed class BotBuilder(string cacheDirectory, string commandTemplate, st
                 info.ArgumentList.Add(arg);
             }
 
-            using var process = Process.Start(info) ?? throw new InvalidOperationException($"Compilateur introuvable : {parts[0]}");
+            using var process = Process.Start(info) ?? throw new InvalidOperationException($"Compiler not found: {parts[0]}");
             var stderr = process.StandardError.ReadToEndAsync(ct);
             var stdout = process.StandardOutput.ReadToEndAsync(ct);
             await process.WaitForExitAsync(ct);

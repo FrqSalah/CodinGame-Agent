@@ -1,5 +1,5 @@
 [Unit]
-Description=Vérifie toutes les 2 minutes si une nouvelle version de la ferme est prête
+Description=Checks every 2 minutes whether a new version of the farm is ready
 
 [Timer]
 OnBootSec=1min

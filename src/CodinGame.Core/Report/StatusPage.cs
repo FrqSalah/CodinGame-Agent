@@ -6,7 +6,7 @@ using CodinGame.Core.Data;
 
 namespace CodinGame.Core.Report;
 
-/// <summary>Ce que la page de suivi affiche d'une pipeline.</summary>
+/// <summary>What the status page shows of a pipeline.</summary>
 public sealed record StatusData(
     string Pipeline,
     IReadOnlyList<RankingEntry> Rankings,
@@ -24,45 +24,31 @@ public sealed record StatusData(
     int? RealGames24h = null);
 
 /// <summary>
-/// Page de suivi de la ferme, en HTML simple : classement dans le temps, champion, essais,
-/// agents. Lecture seule ; aucune donnée secrète n'y figure.
+/// Status page of the farm, in plain HTML: ranking over time, champion, trials,
+/// agents. Read-only; no secret data appears in it.
 /// </summary>
 public static class StatusPage
 {
-    /// <summary>Formats français, construits à la main : le programme tourne sans données de cultures.</summary>
-    private static readonly CultureInfo Fr = French();
-
-    private static CultureInfo French()
-    {
-        var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        c.NumberFormat.NumberDecimalSeparator = ",";
-        c.NumberFormat.NumberGroupSeparator = " ";
-        string[] months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre", ""];
-        string[] abbreviated = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.", ""];
-        c.DateTimeFormat.MonthNames = months;
-        c.DateTimeFormat.MonthGenitiveNames = months;
-        c.DateTimeFormat.AbbreviatedMonthNames = abbreviated;
-        c.DateTimeFormat.AbbreviatedMonthGenitiveNames = abbreviated;
-        return c;
-    }
+    /// <summary>Invariant formats, with English month names: the program runs without culture data.</summary>
+    private static readonly CultureInfo En = CultureInfo.InvariantCulture;
 
     public static string Render(StatusData d)
     {
         var html = new StringBuilder();
         html.Append($$"""
             <!doctype html>
-            <html lang="fr">
+            <html lang="en">
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta http-equiv="refresh" content="60">
-            <title>Ferme {{E(d.Pipeline)}}</title>
+            <title>Farm {{E(d.Pipeline)}}</title>
             <style>{{Css}}</style>
             </head>
             <body>
             <header>
-              <h1>Ferme <span>{{E(d.Pipeline)}}</span></h1>
-              <p class="muted">Mis à jour le {{d.Now.ToString("d MMMM à HH:mm", Fr)}} UTC · rafraîchi chaque minute</p>
+              <h1>Farm <span>{{E(d.Pipeline)}}</span></h1>
+              <p class="muted">Updated {{d.Now.ToString("MMMM d 'at' HH:mm", En)}} UTC · refreshed every minute</p>
             </header>
             <main>
             """);
@@ -77,29 +63,29 @@ public static class StatusPage
 
     private static void RankingSection(StringBuilder html, StatusData d)
     {
-        html.Append("<section><h2>Classement</h2>");
+        html.Append("<section><h2>Ranking</h2>");
         if (d.Rankings.Count == 0)
         {
-            html.Append("<p class=\"muted\">Aucun relevé encore : le premier arrive dans l'heure qui suit le démarrage.</p></section>");
+            html.Append("<p class=\"muted\">No reading yet: the first one comes within an hour of the start.</p></section>");
             return;
         }
 
         var last = d.Rankings[^1];
         var first = d.Rankings[0];
         html.Append("<div class=\"tiles\">");
-        Tile(html, "Rang mondial", $"{last.Rank.ToString("N0", Fr)}<small> / {last.Total.ToString("N0", Fr)}</small>",
-            Delta(first.Rank - last.Rank, $"depuis le {first.At.ToString("d MMM", Fr)}", "places"));
-        Tile(html, "Score", last.Score.ToString("0.00", Fr), Delta(last.Score - first.Score, $"depuis le {first.At.ToString("d MMM", Fr)}", "points"));
-        Tile(html, $"Ligue {E(last.League)}", $"{last.LeagueRank.ToString("N0", Fr)}<small> / {last.LeagueTotal.ToString("N0", Fr)}</small>",
-            last.Percentage < 100 ? $"<span class=\"muted\">classement en cours : {last.Percentage} %</span>" : "<span class=\"muted\">classement stable</span>");
+        Tile(html, "World rank", $"{last.Rank.ToString("N0", En)}<small> / {last.Total.ToString("N0", En)}</small>",
+            Delta(first.Rank - last.Rank, $"since {first.At.ToString("MMM d", En)}", "places"));
+        Tile(html, "Score", last.Score.ToString("0.00", En), Delta(last.Score - first.Score, $"since {first.At.ToString("MMM d", En)}", "points"));
+        Tile(html, $"League {E(last.League)}", $"{last.LeagueRank.ToString("N0", En)}<small> / {last.LeagueTotal.ToString("N0", En)}</small>",
+            last.Percentage < 100 ? $"<span class=\"muted\">ranking in progress: {last.Percentage}%</span>" : "<span class=\"muted\">fully ranked</span>");
         RecordTile(html, d.Rankings, last);
         html.Append("</div>");
 
-        // Un relevé en retard se voit : sinon la page affiche un classement périmé sans le dire.
+        // A late reading must show: otherwise the page would show an outdated ranking without saying so.
         var age = d.Now - last.At;
         html.Append(age > 2 * d.RankingInterval + TimeSpan.FromMinutes(5)
-            ? $"<p class=\"alert\">Classement non relevé depuis {Minutes(age)} (un relevé est prévu toutes les {(int)d.RankingInterval.TotalMinutes} min) : les chiffres ci-dessus sont périmés.</p>"
-            : $"<p class=\"muted\">Dernier relevé il y a {Minutes(age)}.</p>");
+            ? $"<p class=\"alert\">Ranking not read for {Minutes(age)} (a reading is due every {(int)d.RankingInterval.TotalMinutes} min): the figures above are outdated.</p>"
+            : $"<p class=\"muted\">Last reading {Minutes(age)} ago.</p>");
         if (d.Rankings.Count >= 2)
         {
             html.Append(ScoreChart(d.Rankings, d.Champions));
@@ -117,18 +103,18 @@ public static class StatusPage
         if (d.Champions.Count > 0)
         {
             var c = d.Champions[^1];
-            html.Append($"<p><code>{E(c.Hash[..Math.Min(12, c.Hash.Length)])}</code> · essai {(c.TrialId is { } t ? "#" + t : "de départ")} · depuis le {c.Since.ToString("d MMM à HH:mm", Fr)}</p>");
-            html.Append($"<p class=\"muted\">{d.Champions.Count - 1} promotion(s) depuis le début</p>");
+            html.Append($"<p><code>{E(c.Hash[..Math.Min(12, c.Hash.Length)])}</code> · {(c.TrialId is { } t ? "trial #" + t : "starting bot")} · since {c.Since.ToString("MMM d, HH:mm", En)}</p>");
+            html.Append($"<p class=\"muted\">{d.Champions.Count - 1} promotion(s) since the start</p>");
         }
 
         if (d.Scored is { Count: > 0 } scored)
         {
-            html.Append("<table><thead><tr><th>Score réel des derniers champions</th><th class=\"num\">Score</th><th class=\"num\">Rang</th></tr></thead><tbody>");
+            html.Append("<table><thead><tr><th>Real score of the latest champions</th><th class=\"num\">Score</th><th class=\"num\">Rank</th></tr></thead><tbody>");
             foreach (var c in scored.TakeLast(6).Reverse())
             {
-                var label = c.TrialId is { } t ? $"essai #{t}" : "bot de départ";
-                html.Append($"<tr><td>{label}{(c.Retired ? " <span class=\"badge failed\">retiré</span>" : "")}</td>");
-                html.Append($"<td class=\"num\">{c.Score.ToString("0.00", Fr)}</td><td class=\"num\">{c.Rank}</td></tr>");
+                var label = c.TrialId is { } t ? $"trial #{t}" : "starting bot";
+                html.Append($"<tr><td>{label}{(c.Retired ? " <span class=\"badge failed\">withdrawn</span>" : "")}</td>");
+                html.Append($"<td class=\"num\">{c.Score.ToString("0.00", En)}</td><td class=\"num\">{c.Rank}</td></tr>");
             }
 
             html.Append("</tbody></table>");
@@ -136,7 +122,7 @@ public static class StatusPage
 
         if (d.Bench.Count > 0)
         {
-            html.Append("<table><thead><tr><th>Banc extérieur</th><th class=\"num\">Victoires</th></tr></thead><tbody>");
+            html.Append("<table><thead><tr><th>Outside bench</th><th class=\"num\">Wins</th></tr></thead><tbody>");
             foreach (var (opponent, wins, games) in d.Bench)
             {
                 var pct = games == 0 ? 0 : 100.0 * wins / games;
@@ -148,29 +134,29 @@ public static class StatusPage
 
         html.Append("</div>");
 
-        // Ferme
+        // Farm
         var recent = d.Trials.Where(t => (d.Now - Start(t)).TotalHours < 24).ToList();
-        html.Append("<div class=\"card\"><h2>Ferme</h2>");
+        html.Append("<div class=\"card\"><h2>Farm</h2>");
         html.Append(d.Current is { } cur
-            ? $"<p><span class=\"dot live\"></span>Essai <b>#{cur.Id}</b> en cours depuis {Minutes(d.Now - cur.Start)}{(string.IsNullOrWhiteSpace(cur.Idea) ? "" : $" : {E(Clip(cur.Idea, 140))}")}</p>"
-            : "<p><span class=\"dot\"></span>Aucun essai en cours</p>");
+            ? $"<p><span class=\"dot live\"></span>Trial <b>#{cur.Id}</b> running for {Minutes(d.Now - cur.Start)}{(string.IsNullOrWhiteSpace(cur.Idea) ? "" : $": {E(Clip(cur.Idea, 140))}")}</p>"
+            : "<p><span class=\"dot\"></span>No trial running</p>");
         var refused = recent.Count(t => t.Verdict == "NOTE_REFUSEE");
-        html.Append($"<p>Dernières 24 h : <b>{recent.Count}</b> essais, <b>{recent.Count(t => t.Verdict == "GARDE")}</b> gardé(s), {recent.Count(t => t.Verdict == "ECHEC_AGENT")} échec(s) d'agent");
-        html.Append(refused > 0 ? $", <span class='down'>{refused} note(s) du penseur refusée(s)</span></p>" : "</p>");
-        html.Append("<p class=\"muted\">Depuis le début : ");
+        html.Append($"<p>Last 24 h: <b>{recent.Count}</b> trials, <b>{recent.Count(t => t.Verdict == "GARDE")}</b> kept, {recent.Count(t => t.Verdict == "ECHEC_AGENT")} agent failure(s)");
+        html.Append(refused > 0 ? $", <span class='down'>{refused} thinker note(s) refused</span></p>" : "</p>");
+        html.Append("<p class=\"muted\">Since the start: ");
         html.Append(string.Join(" · ", d.Trials.GroupBy(t => t.Verdict ?? "?").OrderByDescending(g => g.Count()).Select(g => $"{E(g.Key)} {g.Count()}")));
         html.Append("</p>");
         if (d.Tokens.Trials > 0)
         {
-            html.Append($"<p class=\"muted\">Tokens moyens par essai : {d.Tokens.Total.ToString("N0", Fr)} (penseur {d.Tokens.Penseur.ToString("N0", Fr)}, codeur {d.Tokens.Codeur.ToString("N0", Fr)})</p>");
+            html.Append($"<p class=\"muted\">Average tokens per trial: {d.Tokens.Total.ToString("N0", En)} (thinker {d.Tokens.Penseur.ToString("N0", En)}, coder {d.Tokens.Codeur.ToString("N0", En)})</p>");
         }
 
         html.Append(d.BlockedModels.Count == 0
-            ? "<p class=\"muted\">Aucun modèle écarté</p>"
-            : "<p>Modèles écartés : " + string.Join(", ", d.BlockedModels.Select(b => $"{E(b.Key)} jusqu'à {b.Value:HH:mm} UTC")) + "</p>");
+            ? "<p class=\"muted\">No model set aside</p>"
+            : "<p>Models set aside: " + string.Join(", ", d.BlockedModels.Select(b => $"{E(b.Key)} until {b.Value:HH:mm} UTC")) + "</p>");
         if (!string.IsNullOrWhiteSpace(d.Orientation))
         {
-            html.Append($"<details><summary>Orientation actuelle du regard neuf</summary><pre>{E(d.Orientation)}</pre></details>");
+            html.Append($"<details><summary>Current orientation of the fresh look</summary><pre>{E(d.Orientation)}</pre></details>");
         }
 
         html.Append("</div></section>");
@@ -184,29 +170,29 @@ public static class StatusPage
             return;
         }
 
-        html.Append("<section><h2>Pourquoi on perd</h2>");
+        html.Append("<section><h2>Why we lose</h2>");
         if (d.RealGames24h is { } recent)
         {
             // Zero for a day means the analysis is blind: it must show.
             html.Append(recent > 0
-                ? $"<p class='muted'>{recent} vraies parties rejouées et mesurées ces dernières 24 h.</p>"
-                : "<p><span class='down'>Aucune vraie partie mesurée depuis 24 h.</span></p>");
+                ? $"<p class='muted'>{recent} real games replayed and measured in the last 24 h.</p>"
+                : "<p><span class='down'>No real game measured for 24 h.</span></p>");
         }
 
         if (b.Games == 0)
         {
-            html.Append("<p class='muted'>Aucune vraie partie du champion actuel analysée pour l'instant : la ferme rejoue ses parties classées à chaque relevé du classement.</p></section>");
+            html.Append("<p class='muted'>No real game of the current champion analyzed yet: the farm replays its ranked games at each ranking reading.</p></section>");
             return;
         }
 
-        html.Append($"<p class='muted'>{b.Games} vraies parties du champion analysées : {b.Won} gagnées, {b.Lost} perdues. Une cause par défaite, selon une règle fixe.</p>");
+        html.Append($"<p class='muted'>{b.Games} real games of the champion analyzed: {b.Won} won, {b.Lost} lost. One cause per loss, by a fixed rule.</p>");
         if (b.Lost > 0)
         {
-            html.Append("<table><thead><tr><th>Cause</th><th class='num'>Défaites</th></tr></thead><tbody>");
+            html.Append("<table><thead><tr><th>Cause</th><th class='num'>Losses</th></tr></thead><tbody>");
             foreach (var (cause, count) in b.Causes)
             {
                 var pct = 100.0 * count / b.Lost;
-                html.Append($"<tr><td>{E(Analysis.LossCauses.French(cause))}</td><td class='num'>{count} · {pct.ToString("0", Fr)} % <span class='bar'><i style='width:{pct.ToString("0", CultureInfo.InvariantCulture)}%'></i></span></td></tr>");
+                html.Append($"<tr><td>{E(Analysis.LossCauses.Short(cause))}</td><td class='num'>{count} · {pct.ToString("0", En)}% <span class='bar'><i style='width:{pct.ToString("0", CultureInfo.InvariantCulture)}%'></i></span></td></tr>");
             }
 
             html.Append("</tbody></table>");
@@ -217,12 +203,12 @@ public static class StatusPage
 
     private static void TrialsSection(StringBuilder html, StatusData d)
     {
-        html.Append("<section><h2>Derniers essais</h2><table class=\"trials\"><thead><tr><th>#</th><th>Date</th><th>Verdict</th><th class=\"num\">Duel</th><th>Idée</th></tr></thead><tbody>");
+        html.Append("<section><h2>Latest trials</h2><table class=\"trials\"><thead><tr><th>#</th><th>Date</th><th>Verdict</th><th class=\"num\">Duel</th><th>Idea</th></tr></thead><tbody>");
         foreach (var t in d.Trials.TakeLast(40).Reverse())
         {
             var verdict = t.Verdict ?? "?";
             var duel = t.Wins + t.Losses > 0 ? $"{t.Wins}–{t.Losses}" : "";
-            html.Append($"<tr><td>{t.Id}</td><td class=\"nowrap\">{Start(t).ToString("d MMM HH:mm", Fr)}</td>");
+            html.Append($"<tr><td>{t.Id}</td><td class=\"nowrap\">{Start(t).ToString("MMM d, HH:mm", En)}</td>");
             html.Append($"<td><span class=\"badge {VerdictClass(verdict)}\">{E(verdict)}</span></td><td class=\"num\">{duel}</td>");
             var summary = string.IsNullOrWhiteSpace(t.Idea) ? t.Reason ?? "" : t.Idea;
             html.Append($"<td><details><summary>{E(Clip(summary, 110))}</summary><p>{E(t.Idea ?? "")}</p><p class=\"muted\">{E(t.Reason ?? "")}</p></details></td></tr>");
@@ -231,7 +217,7 @@ public static class StatusPage
         html.Append("</tbody></table></section>");
     }
 
-    /// <summary>Courbe du score, avec un trait à chaque nouveau champion.</summary>
+    /// <summary>Score curve, with a line at each new champion.</summary>
     private static string ScoreChart(IReadOnlyList<RankingEntry> rankings, IReadOnlyList<ChampionEntry> champions)
     {
         const double W = 800, H = 230, L = 72, R = 12, T = 22, B = 34;
@@ -245,17 +231,17 @@ public static class StatusPage
         string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
         var svg = new StringBuilder();
-        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {F(W)} {F(H)}\" role=\"img\" aria-label=\"Score dans le temps\">");
+        svg.Append($"<svg class=\"chart\" viewBox=\"0 0 {F(W)} {F(H)}\" role=\"img\" aria-label=\"Score over time\">");
         for (var i = 0; i <= 4; i++)
         {
             var v = lo + (hi - lo) * i / 4;
             svg.Append($"<line class=\"grid\" x1=\"{F(L)}\" x2=\"{F(W - R)}\" y1=\"{F(Y(v))}\" y2=\"{F(Y(v))}\"/>");
-            svg.Append($"<text class=\"axis\" x=\"{F(L - 6)}\" y=\"{F(Y(v) + 4)}\" text-anchor=\"end\">{v.ToString("0.#", Fr)}</text>");
+            svg.Append($"<text class=\"axis\" x=\"{F(L - 6)}\" y=\"{F(Y(v) + 4)}\" text-anchor=\"end\">{v.ToString("0.#", En)}</text>");
         }
 
         foreach (var c in champions.Where(c => c.Since >= t0 && c.Since <= t1))
         {
-            svg.Append($"<line class=\"champion\" x1=\"{F(X(c.Since))}\" x2=\"{F(X(c.Since))}\" y1=\"{F(T)}\" y2=\"{F(H - B)}\"><title>Nouveau champion{(c.TrialId is { } id ? $" (essai #{id})" : "")} le {c.Since.ToString("d MMM HH:mm", Fr)}</title></line>");
+            svg.Append($"<line class=\"champion\" x1=\"{F(X(c.Since))}\" x2=\"{F(X(c.Since))}\" y1=\"{F(T)}\" y2=\"{F(H - B)}\"><title>New champion{(c.TrialId is { } id ? $" (trial #{id})" : "")} on {c.Since.ToString("MMM d, HH:mm", En)}</title></line>");
         }
 
         svg.Append("<polyline class=\"line\" points=\"");
@@ -263,12 +249,12 @@ public static class StatusPage
         svg.Append("\"/>");
         foreach (var r in rankings)
         {
-            svg.Append($"<circle class=\"pt\" cx=\"{F(X(r.At))}\" cy=\"{F(Y(r.Score))}\" r=\"3\"><title>{r.At.ToString("d MMM HH:mm", Fr)} : score {r.Score.ToString("0.00", Fr)}, rang {r.Rank}</title></circle>");
+            svg.Append($"<circle class=\"pt\" cx=\"{F(X(r.At))}\" cy=\"{F(Y(r.Score))}\" r=\"3\"><title>{r.At.ToString("MMM d, HH:mm", En)}: score {r.Score.ToString("0.00", En)}, rank {r.Rank}</title></circle>");
         }
 
-        svg.Append($"<text class=\"axis\" x=\"{F(L)}\" y=\"{F(H - 8)}\">{t0.ToString("d MMM HH:mm", Fr)}</text>");
-        svg.Append($"<text class=\"axis\" x=\"{F(W - R)}\" y=\"{F(H - 8)}\" text-anchor=\"end\">{t1.ToString("d MMM HH:mm", Fr)}</text>");
-        svg.Append("</svg><p class=\"muted legend\"><span class=\"key line\"></span>score · <span class=\"key champion\"></span>nouveau champion soumis</p>");
+        svg.Append($"<text class=\"axis\" x=\"{F(L)}\" y=\"{F(H - 8)}\">{t0.ToString("MMM d, HH:mm", En)}</text>");
+        svg.Append($"<text class=\"axis\" x=\"{F(W - R)}\" y=\"{F(H - 8)}\" text-anchor=\"end\">{t1.ToString("MMM d, HH:mm", En)}</text>");
+        svg.Append("</svg><p class=\"muted legend\"><span class=\"key line\"></span>score · <span class=\"key champion\"></span>new champion submitted</p>");
         return svg.ToString();
     }
 
@@ -281,15 +267,15 @@ public static class StatusPage
         var best = rankings.Where(r => r.Percentage >= 100).OrderBy(r => r.Rank).ThenBy(r => r.At).FirstOrDefault();
         if (best is null)
         {
-            Tile(html, "Meilleur rang", "—", "<span class=\"muted\">aucun relevé stable</span>");
+            Tile(html, "Best rank", "—", "<span class=\"muted\">no fully ranked reading</span>");
             return;
         }
 
         var gap = last.Rank - best.Rank;
         var note = last.Percentage >= 100 && gap <= 0
-            ? $"<span class=\"up\">record actuel</span> <span class=\"muted\">depuis le {best.At.ToString("d MMM", Fr)}</span>"
-            : $"<span class=\"muted\">le {best.At.ToString("d MMM", Fr)} · actuel à {gap.ToString("N0", Fr)} place{(gap > 1 ? "s" : "")}</span>";
-        Tile(html, "Meilleur rang", best.Rank.ToString("N0", Fr), note);
+            ? $"<span class=\"up\">current record</span> <span class=\"muted\">since {best.At.ToString("MMM d", En)}</span>"
+            : $"<span class=\"muted\">on {best.At.ToString("MMM d", En)} · now {gap.ToString("N0", En)} place{(gap > 1 ? "s" : "")} below</span>";
+        Tile(html, "Best rank", best.Rank.ToString("N0", En), note);
     }
 
     private static void Tile(StringBuilder html, string label, string value, string note) =>
@@ -297,7 +283,7 @@ public static class StatusPage
 
     private static string Delta(double delta, string since, string unit)
     {
-        var text = Math.Abs(delta).ToString(Math.Abs(delta) >= 10 ? "N0" : "0.##", Fr);
+        var text = Math.Abs(delta).ToString(Math.Abs(delta) >= 10 ? "N0" : "0.##", En);
         return delta switch
         {
             > 0 => $"<span class=\"up\">▲ {text} {unit}</span> <span class=\"muted\">{since}</span>",
@@ -312,7 +298,7 @@ public static class StatusPage
     private static string Minutes(TimeSpan s) =>
         s.TotalMinutes < 60 ? $"{(int)s.TotalMinutes} min"
         : s.TotalHours < 48 ? $"{(int)s.TotalHours} h {s.Minutes:D2}"
-        : $"{(int)s.TotalDays} j {s.Hours} h";
+        : $"{(int)s.TotalDays} d {s.Hours} h";
 
     private static string VerdictClass(string verdict) => verdict switch
     {
@@ -377,10 +363,10 @@ public static class StatusPage
           /* Key figures: two per row. */
           .tiles { grid-template-columns:1fr 1fr; gap:8px; }
           .tile { padding:10px 12px; } .tile .value { font-size:24px; } .tile .note { font-size:12px; }
-          /* La courbe est réduite à l'écran : ses textes sont agrandis d'autant. */
+          /* The chart is shrunk on screen: its texts are enlarged as much. */
           .chart .axis { font-size:24px; } .chart .line { stroke-width:4; } .chart .pt { r:5; }
           .bar { width:36px; }
-          /* Essais : une fiche par essai au lieu d'un tableau. */
+          /* Trials: one card per trial instead of a table. */
           .trials thead { display:none; }
           .trials tr { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:6px 10px;
                        padding:10px 0; border-bottom:1px solid var(--line); }

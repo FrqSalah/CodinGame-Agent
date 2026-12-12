@@ -482,10 +482,10 @@ $RECYCLE.BIN/
 *.swp
 
 # =====================================================================
-# Secrets (ajoute 2026-11-05)
-# Le token CodinGame vit dans ~/.config/codingame/token, HORS du depot.
-# Ces motifs sont une ceinture de securite : rien de tout cela
-# ne doit entrer dans l historique. Voir .Agent/CODINGAME_API.md §2.
+# Secrets (added 2026-11-05)
+# The CodinGame token lives in ~/.config/codingame/token, OUTSIDE the repository.
+# These patterns are a safety belt: none of this
+# may enter the history. See .Agent/PIPELINE_SPEC.md section 13.
 # =====================================================================
 .env
 .env.*
@@ -504,5 +504,5 @@ id_ed25519
 .npmrc
 .config/codingame/
 
-# Données locales de la ferme (lancement avec l AppHost)
+# Local farm data (run with the AppHost)
 farm-data/

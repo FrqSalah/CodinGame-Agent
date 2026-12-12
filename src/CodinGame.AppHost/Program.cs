@@ -1,5 +1,5 @@
-// Lancement local avec le dashboard Aspire : dotnet run --project src/CodinGame.AppHost
-// Sur le VPS, c'est docker compose qui lance la ferme et le dashboard (voir deploy/).
+// Local run with the Aspire dashboard: dotnet run --project src/CodinGame.AppHost
+// On the VPS, docker compose runs the farm and the dashboard (see deploy/).
 var builder = DistributedApplication.CreateBuilder(args);
 
 builder.AddProject<Projects.CodinGame_Cli>("farm")

@@ -54,7 +54,7 @@ public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, IL
         var key = ReadKey();
         if (key is null)
         {
-            return new AgentResult(false, "", $"OpenRouter : aucune clé dans {keyFile}", 0, 0);
+            return new AgentResult(false, "", $"OpenRouter: no key in {keyFile}", 0, 0);
         }
 
         var body = new JsonObject
@@ -94,12 +94,12 @@ public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, IL
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new AgentResult(false, "", $"durée maximale dépassée ({request.Settings.MinutesMax} min) : appel OpenRouter abandonné",
+            return new AgentResult(false, "", $"time limit exceeded ({request.Settings.MinutesMax} min): OpenRouter call abandoned",
                 started.Elapsed.TotalSeconds, 0);
         }
         catch (HttpRequestException ex)
         {
-            return new AgentResult(false, "", $"OpenRouter unavailable : {ex.Message}", started.Elapsed.TotalSeconds, 0);
+            return new AgentResult(false, "", $"OpenRouter unavailable: {ex.Message}", started.Elapsed.TotalSeconds, 0);
         }
 
         var seconds = started.Elapsed.TotalSeconds;
@@ -121,7 +121,7 @@ public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, IL
             }
             else
             {
-                log.LogWarning("Agent {Role} ({Modele}) : fichier « {Fichier} » ignoré, seul un fichier déjà présent dans son dossier peut être écrit",
+                log.LogWarning("Agent {Role} ({Modele}): file \"{Fichier}\" ignored, only a file already in its folder may be written",
                     request.Role, request.Settings.Modele, name);
             }
         }
@@ -185,28 +185,28 @@ public sealed partial class OpenRouterRunner(HttpClient http, string keyFile, IL
         var error = json?["error"] ?? choice?["error"];
         if (status == HttpStatusCode.RequestTimeout)
         {
-            return new Outcome("", "durée maximale dépassée : OpenRouter a abandonné la requête (408)", tokens, diagnostic);
+            return new Outcome("", "time limit exceeded: OpenRouter dropped the request (408)", tokens, diagnostic);
         }
 
         if (!IsSuccess(status) || error is not null || finish == "error")
         {
-            var message = (string?)error?["message"] ?? (json is null ? Clip(text) : "erreur sans message");
+            var message = (string?)error?["message"] ?? (json is null ? Clip(text) : "error without a message");
             // A server error, or an error inside a 200 answer, comes from the provider of the model
             // and often passes: the fallback runner asks again once before setting the model aside.
             var kind = (int)status switch
             {
-                401 => "clé refusée",
+                401 => "key refused",
                 402 => "credits",
                 429 => "rate limit",
                 >= 500 or < 300 => "unavailable, provider error",
                 _ => "unavailable",
             };
-            return new Outcome("", $"OpenRouter {(int)status} ({kind}) : {message}", tokens, diagnostic);
+            return new Outcome("", $"OpenRouter {(int)status} ({kind}): {message}", tokens, diagnostic);
         }
 
         if (finish == "length")
         {
-            return new Outcome("", "réponse coupée à la limite de jetons (output token limit, max_tokens)", tokens, diagnostic);
+            return new Outcome("", "answer cut at the token limit (output token limit, max_tokens)", tokens, diagnostic);
         }
 
         var content = (string?)choice?["message"]?["content"] ?? "";

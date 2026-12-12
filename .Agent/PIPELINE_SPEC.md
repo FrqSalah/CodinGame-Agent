@@ -114,7 +114,7 @@ changed by hand is kept. Without that file (first start), every live value count
 The agents used to write blind: one pass, then the judge. Now, after each build, the farm plays
 `laboratoire.parties` (40) quick games against the champion (same engine and limits, never
 extended, not journaled). If the candidate faults or wins less than
-`laboratoire.seuil_revision` (45 %), the result goes back to the coder as `LAB.md`, which may
+`laboratoire.seuil_revision` (45%), the result goes back to the coder as `LAB.md`, which may
 fix a bug in its implementation or keep its version unchanged; at most
 `laboratoire.revisions_max` (2) times. A revision that does not compile is ignored. Only the
 judge decides afterwards. The agent still runs no command: the farm plays the games, as the
@@ -123,7 +123,7 @@ judge decides afterwards. The agent still runs no command: the farm plays the ga
 ## 7. The ranking loop (2026-11-17, best recent champion since 2026-11-25)
 
 Every `api.releve_classement_minutes` (60), the farm records the rank and score of the current
-submission. When a submission is fully ranked (100 %), its score is stored with the champion
+submission. When a submission is fully ranked (100%), its score is stored with the champion
 that produced it. At every full reading, the current champion's real score is compared with the
 best standing champion among the previous one and those promoted in the `api.retour_jours` (3)
 days before it. If it is lower by more than `api.retour_si_baisse` (1.0 point), it is marked
@@ -163,7 +163,7 @@ limit slightly differently).
   writes `TARGET:` (stored as `essais.cause_visee`); each trial stores its duel's measures,
   candidate against champion (`essais.mesures`), shown in HISTORY.md and in LAB.md. The status
   page shows the causes and the real games measured in the last 24 hours (zero shows in red).
-- Until 2026-11-20 the bot wrote its pods to standard error (a « trace line »), read in the game
+- Until 2026-11-20 the bot wrote its pods to standard error (a "trace line"), read in the game
   logs; the current champion had none, so its real games stayed unmeasured. The replay made the
   line useless: it was removed from the coder's rules, the lab and the starting bot.
 
@@ -227,13 +227,13 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   the status page shows the best rank ever held (fully ranked readings only); loss analysis
   (section 8).
 - **2026-11-20**: the thinker's note starts at its last `IDEA:` label. Trial 189's thinker sent
-  its draft first (the prompt's format quoted, a word count) and the idea was read as « one
-  sentence. »; the draft is now dropped before the idea, the target and the coder's note.
-  Second round of the duel, in place of the extension: since 2026-11-18, candidates at 51 to 53 %
+  its draft first (the prompt's format quoted, a word count) and the idea was read as "one
+  sentence."; the draft is now dropped before the idea, the target and the coder's note.
+  Second round of the duel, in place of the extension: since 2026-11-18, candidates at 51 to 53%
   of wins over 600 games were rejected (trials 176, 179, 191) since the bar is 40 Elo (about
-  56 %). A duel at its cap without a verdict, whose candidate leads by a second test with a
-  lower bar (`arene.elo1_prolongation`, 20 Elo, about 53 %; `llr_prolongation` 0), goes on with
-  that test up to `parties_prolongation` (3,000) games. A 52.7 % candidate needs about 2,000
+  56%). A duel at its cap without a verdict, whose candidate leads by a second test with a
+  lower bar (`arene.elo1_prolongation`, 20 Elo, about 53%; `llr_prolongation` 0), goes on with
+  that test up to `parties_prolongation` (3,000) games. A 52.7% candidate needs about 2,000
   games on average: with a 2,000 cap, it would be proven only half the time.
   The note is then checked: an idea label whose text is not copied from the prompt, a known
   target, at most `boucle.mots_note_max` words (also the limit the prompt states). A failing
@@ -250,11 +250,11 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   each changed default had to be edited by hand on the VPS).
 - **2026-11-22**: the real-player confirmation rejects only a fault or a clear deficit (sign test
   on the games only one of the two wins, `api.confirmation_alpha` 0.05), approved by the user.
-  Trial 202, better over 2,804 local games (52.4 %, second round), had been rejected at 7 / 24
-  against 8 / 24 (+3 / -4): a 50 % chance result. The old rule (« more losses than the
-  champion ») rejected about 4 truly better candidates in 10 at that last step. A rejudge
+  Trial 202, better over 2,804 local games (52.4%, second round), had been rejected at 7 / 24
+  against 8 / 24 (+3 / -4): a 50% chance result. The old rule ("more losses than the
+  champion") rejected about 4 truly better candidates in 10 at that last step. A rejudge
   against the same champion goes on from the trial's duel games instead of replaying them.
-  Trial 202, rejudged as trial 209: 13 / 24 against 17 / 24 (+2 / -6, 15 % by chance), kept
+  Trial 202, rejudged as trial 209: 13 / 24 against 17 / 24 (+2 / -6, 15% by chance), kept
   and submitted; its real score decides (rollback). A candidate is promoted only over the
   champion it was measured against: trial 208, started before 209 was kept, would otherwise
   have replaced it without facing it.
@@ -264,14 +264,14 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   wrote a proper note, but the run still ended in error. An unfinished answer is now asked once
   more of the same model before the next one.
 - **2026-11-25**: a slow slide on the real leaderboard. Champion 225 scored 41.77 (85th); the four
-  champions after it each beat the one before locally (53 to 60 %) but scored 41.00, 41.32, 41.41,
+  champions after it each beat the one before locally (53 to 60%) but scored 41.00, 41.32, 41.41,
   then about 40.6 for the fourth. Each was within one point of the previous one, so the rollback
   never fired. It now compares with the best champion of the last 3 days (`api.retour_jours`),
   approved by the user, at every full reading. Their real-player confirmations were +4 / -4,
   +3 / -4, +3 / -4 and +4 / -7: likely candidates that learn to beat our own bot, not the field.
   The fourth finished at 41.16 (94th), within the new rule.
 - **2026-11-26**: the bench comes back with our own former champions. Over the nine candidates
-  kept on local duels since trial 162 (52 to 60 %), real players gave 40 games to the candidates
+  kept on local duels since trial 162 (52 to 60%), real players gave 40 games to the candidates
   against 46 to their champions; the real score rose until champion 225 and then stalled. Candidate
   and champion now also play 40 games against each of the 3 former champions with the best real
   scores (`banc.anciens_champions`), chosen from the journal (their code is never published); the
@@ -284,13 +284,13 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   test games CodinGame allows a day; a confirmation now costs up to 128 and takes over an hour,
   paced by the 15-minute and 1-hour windows (30 and 80 games).
 - **2026-11-27**: all agents move to Gemini 4 Hydrogen, at the user's request: Google's new fast
-  model, which Google reports at 57 % on Terminal-Bench 4.1 against 18.2 % for Gemini 3.8 Flash.
+  model, which Google reports at 57% on Terminal-Bench 4.1 against 18.2% for Gemini 3.8 Flash.
   Thinker and fresh look on XHigh, its new highest level; coder on Medium. Gemini 3.8 Flash stays
   in every fallback chain, and Claude Opus 4.6 right after Hydrogen for the fresh look. Gemini 4
   Carbon, the frontier model, is not offered in the Antigravity CLI on this account. No trial
   had beaten champion 245 since 2026-11-25 (trials 246 to 268).
-- **2026-11-28**: first benches of former champions. Champion 245 won 72 % against 225, 70 %
-  against 209 and 50 % against 213 locally, though it scored lower than 225 and 213 on the real
+- **2026-11-28**: first benches of former champions. Champion 245 won 72% against 225, 70%
+  against 209 and 50% against 213 locally, though it scored lower than 225 and 213 on the real
   leaderboard: local strength no longer carries over to real players (our bots play alike),
   more than candidates going round in circles. The first two trials with Gemini 4 Hydrogen
   reached the bench: trial 270 (78 / 120 against 77) was kept and scored 41.23 (90th); trial 271
@@ -300,7 +300,7 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   champions confirmed on 64 games per bot (trials 270 to 295), the margin of the confirmation
   follows the change of the real score from one champion to the next (correlation 0.81; 0.48 over
   all 16 confirmed and scored champions, the other 8 on 24 games). The two worst margins, trials
-  291 (+7 / -12, 18 % by chance) and 295 (+5 / -12, 7 %), gave the two largest drops (-0.49 and
+  291 (+7 / -12, 18% by chance) and 295 (+5 / -12, 7%), gave the two largest drops (-0.49 and
   -0.52) and had passed: 0.05 rejects only a much worse bot. 0.2 would have rejected these two of
   the 8; trial 295 had replaced the record champion 294 (42.44, 64th). The cost: up to 1 in 5
   candidates as good as the champion is now rejected at that step. To be reviewed: 8 champions
@@ -309,7 +309,7 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   -0.14, not -0.52; the correlation becomes 0.75, and 0.34 without trial 287 (+18 / -6, +1.22),
   which carries most of it. Champions 301 and 317 then passed (+1 and +1 net); none was rejected.
 - **2026-12-05**: the farm stood still from 2026-12-04 11:20 UTC: the Antigravity account reached
-  its weekly Gemini 4 Hydrogen quota (« Individual quota reached », reset after about 4 days), on
+  its weekly Gemini 4 Hydrogen quota ("Individual quota reached", reset after about 4 days), on
   all four levels, and Antigravity now offers Hydrogen only (Gemini 3.8 Flash, Claude and GPT-OSS
   left its list). First quota stop since the move to Hydrogen; users report weekly allowances
   roughly halved since the 2026-12-01 reset. Approved by the user: OpenRouter becomes the backup.
@@ -329,8 +329,8 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   DeepSeek aside for 5 hours, and the free model took over: trials 437 to 439 lost all 25 lab
   games, often with code that did not build. Approved by the user: a provider error (a 5xx, or an
   error inside a 2xx answer) is asked once more of the same model before it is set aside; the free
-  model leaves the chains, so with no model left the farm waits. The log line "modèle de secours
-  utilisé" now appears only when the backup model succeeded. The same day, at the user's request,
+  model leaves the chains, so with no model left the farm waits. The log line "backup model
+  used" now appears only when the backup model succeeded. The same day, at the user's request,
   the strongest of the 15 free OpenRouter models was looked for. On the Artificial Analysis
   Intelligence Index: Gemini 4 Hydrogen XHigh 54, Meta Muse Ember 1.1 (Max) 41, DeepSeek V4.1
   Flash (Max) 32, Nemotron 3.5 Super VL 14, Nemotron 3 Ultra 12, Gemma 4 and the rest 6 or less.
@@ -352,3 +352,36 @@ ssh <vps> 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compos
   pending).
 - The cause thresholds of the loss analysis: initial values, to be set from the first real
   numbers (they are in `pipeline.json`, no rebuild needed).
+
+## 13. Standing rules kept from the first design
+
+The first design documents (a larger, multi-game design set aside on 2026-11-10) were removed on
+2026-12-08; git history keeps them. These parts of them still apply.
+
+- **CodinGame token.** Obtained by the OAuth device flow (the user approves in a browser; no
+  account is ever created through the API). Kept in a file outside the repository, read at each
+  call, never printed, pasted or committed. A `401` means the token is gone or invalid: redo the
+  flow, never retry with the same token; a `403 insufficient-scope` asks for a new token with the
+  scope in the `hint`. In a container the token is a read-only mounted file, never an environment
+  variable (readable in `docker inspect`, crash dumps and telemetry), never in an image layer,
+  never shown by a published dashboard. `.gitignore` and the git hooks cover a file or a literal
+  value; they do not cover an image, an environment variable or a published port.
+- **Conduct.** Never play arcade games (classic puzzles, Clash of Code, Coding Escape: the API
+  answers `403 arcade-game`), and never write a solution for the user to paste. Act only for the
+  user who approved the token, on the games they asked for; never change their IDE code,
+  nickname, squad or teams unless asked. Respect the API limits and `Retry-After`.
+- **Bot code.** A submission is one code string, so the bot is one file. The languages of a game
+  are read from the API. Game logs are text only; only our bot's `stderr` is visible, and only in
+  test games.
+- **Game conventions.** A bot that times out, crashes or plays an invalid action is eliminated:
+  holding the time limit matters more than playing better. The first turn usually has a longer
+  limit. Each turn: read all the input, write exactly the expected lines, flush `stdout`. When the
+  statement disagrees, the statement wins.
+- **Antigravity CLI.** It exits with `0` when it refuses an action: read the JSON `status` and
+  check what was produced. `--print-timeout` defaults to no limit: pass one, and keep the farm's
+  own wall-clock kill as the authority. `permissions.allow` is only partly honoured headless:
+  the real boundary is the file system, a work folder holding only what the agent may touch.
+- **References.** The CodinGame agent skill and its online docs
+  (`https://www.codingame.com/api/v1/docs/skill`, `.../docs/api`, `.../docs/leagues`,
+  `.../docs/stub-generator`). Every API error is an RFC 9457 problem with a `hint`: read the hint
+  before retrying.

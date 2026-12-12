@@ -4,14 +4,15 @@ namespace CodinGame.Tests;
 
 public class IdeaTests
 {
+    // IDEE / IDÉE: the label of the older French notes, still in the journal.
     [Theory]
-    [InlineData("IDEE : Viser la corde.\nPOURQUOI : ...", "Viser la corde.")]
-    [InlineData("IDEE :\nViser la corde.\nPOURQUOI : ...", "Viser la corde.")]
-    [InlineData("**IDEE :**\n\n**Viser la corde.**\nPOURQUOI : ...", "Viser la corde.")]
-    [InlineData("## IDÉE : Viser la corde.", "Viser la corde.")]
+    [InlineData("IDEE : Aim at the apex.\nWHY: ...", "Aim at the apex.")]
+    [InlineData("IDEE :\nAim at the apex.\nWHY: ...", "Aim at the apex.")]
+    [InlineData("**IDEE :**\n\n**Aim at the apex.**\nWHY: ...", "Aim at the apex.")]
+    [InlineData("## IDÉE : Aim at the apex.", "Aim at the apex.")]
     [InlineData("IDEA: Aim at the apex.\nWHY: ...", "Aim at the apex.")]
     [InlineData("**IDEA:**\n\nAim at the apex.\nWHY: ...", "Aim at the apex.")]
-    [InlineData("Viser la corde, sans étiquette.", "Viser la corde, sans étiquette.")]
+    [InlineData("Aim at the apex, without a label.", "Aim at the apex, without a label.")]
     public void Idea_is_found_on_the_same_or_the_next_line(string note, string expected) =>
         Assert.Equal(expected, Trial.IdeaOf(note));
 
@@ -77,7 +78,7 @@ public class IdeaTests
     [Theory]
     [InlineData("**IDEA:** Aim at the apex.\nWHY: ...", "**IDEA:** Aim at the apex.\nWHY: ...")]
     [InlineData("Draft.\n## IDEA: Aim at the apex.", "## IDEA: Aim at the apex.")]
-    [InlineData("IDEE : Viser la corde.", "IDEE : Viser la corde.")]
+    [InlineData("IDEE : Aim at the apex.", "IDEE : Aim at the apex.")]
     public void A_single_answer_is_kept_with_its_markdown(string response, string expected) =>
         Assert.Equal(expected, Trial.AnswerOf(response));
 }

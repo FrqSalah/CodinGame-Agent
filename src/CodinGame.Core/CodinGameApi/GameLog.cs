@@ -12,8 +12,8 @@ public enum Outcome
 }
 
 /// <summary>
-/// Journal JSON d'une partie CodinGame (<c>format=json</c>). Dans une partie de test,
-/// l'agent 0 est toujours le code testé.
+/// JSON log of a CodinGame game (<c>format=json</c>). In a test game,
+/// agent 0 is always the tested code.
 /// </summary>
 public sealed record GameLog(
     long GameId,
@@ -73,7 +73,7 @@ public sealed record GameLog(
     public bool MeFaulted =>
         Frames.Any(f => (f.Agent == Me && f.Error is not null) || f.Referee?.Contains($"${Me} has not provided", StringComparison.Ordinal) == true);
 
-    /// <summary>Le code testé (agent 0) a-t-il planté, dépassé le temps ou joué un coup invalide ?</summary>
+    /// <summary>Did the tested code (agent 0) crash, time out or play an invalid move?</summary>
     public bool TestedCodeFaulted =>
         FailCause is not null || Frames.Any(f => f.Agent == 0 && f.Error is not null);
 
@@ -87,7 +87,7 @@ public sealed record GameLog(
         return Ranking.Count > 0 && Ranking[0] == agent ? Outcome.Win : Outcome.Loss;
     }
 
-    /// <summary>Les lignes écrites par un agent, dans l'ordre des tours.</summary>
+    /// <summary>The lines an agent wrote, in turn order.</summary>
     public IEnumerable<string> StdoutOf(int agent) =>
         Frames.Where(f => f.Agent == agent && f.Stdout is not null)
               .SelectMany(f => f.Stdout!.Split('\n'));

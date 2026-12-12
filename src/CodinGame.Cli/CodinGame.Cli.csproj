@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Page de suivi servie par la commande « servir ». -->
+    <!-- Status page served by the "servir" command. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
@@ -16,7 +16,7 @@
     <ProjectReference Include="..\CodinGame.ServiceDefaults\CodinGame.ServiceDefaults.csproj" />
   </ItemGroup>
 
-  <!-- Les pipelines livrées (graines) sont copiées à côté de l'exécutable. -->
+  <!-- The shipped pipelines (seeds) are copied next to the executable. -->
   <ItemGroup>
     <None Include="..\..\pipelines\**\*" LinkBase="pipelines" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,8 +1,8 @@
 #!/bin/bash
-# Connexion à Antigravity, à faire une fois, par l'utilisateur lui-même :
+# Antigravity login, done once, by the user themselves:
 #   ssh -t ovh-vps 'cd /opt/codingame-farm/repo && docker compose -f deploy/docker-compose.yml exec -it farm login-antigravity'
-# Choisir « Google OAuth », ouvrir le lien affiché sur un autre appareil, se connecter,
-# recopier le code dans ce terminal, accepter de faire confiance au dossier /data, puis /quit.
+# Choose "Google OAuth", open the displayed link on another device, sign in,
+# copy the code into this terminal, agree to trust the folder /data, then /quit.
 set -euo pipefail
 cd /data
 exec setpriv --reuid=agent --regid=agent --init-groups \

@@ -1,5 +1,5 @@
 [Unit]
-Description=Déploie la dernière version validée de la ferme CodinGame
+Description=Deploys the latest validated version of the CodinGame farm
 After=network-online.target docker.service
 Wants=network-online.target
 

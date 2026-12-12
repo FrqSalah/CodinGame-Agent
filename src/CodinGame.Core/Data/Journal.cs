@@ -27,9 +27,9 @@ public sealed record ScoredChampion(long Id, string Hash, long? TrialId, double 
 public sealed record ApiGameEntry(long GameId, string BotHash, string Opponent, string Options, string Outcome, bool Fault);
 
 /// <summary>
-/// Le journal d'une pipeline (<c>matches.db</c>) : seule source de vérité pour les
-/// résultats. Il garde aussi le source de chaque bot essayé, gardé ou jeté, ce qui
-/// remplace un historique Git des expériences.
+/// The journal of a pipeline (<c>matches.db</c>): the only source of truth for the
+/// results. It also keeps the source of every bot tried, kept or thrown away, which
+/// replaces a Git history of the experiments.
 /// </summary>
 public sealed class Journal : IDisposable
 {
@@ -80,7 +80,7 @@ public sealed class Journal : IDisposable
             CREATE INDEX IF NOT EXISTS analyses_bot ON analyses (bot_hash, source);
             """);
 
-        // Colonnes ajoutées après la mise en service : ajoutées aux journaux existants.
+        // Columns added after going live: added to the existing journals.
         var columns = Query("PRAGMA table_info(essais)", r => r.GetString(1));
         foreach (var role in TokenRoles.Values.Where(c => !columns.Contains(c)))
         {
@@ -104,7 +104,7 @@ public sealed class Journal : IDisposable
         }
     }
 
-    /// <summary>Colonne de consommation de chaque rôle d'agent.</summary>
+    /// <summary>Token use column of each agent role.</summary>
     private static readonly Dictionary<string, string> TokenRoles = new()
     {
         ["penseur"] = "tokens_penseur",
@@ -114,7 +114,7 @@ public sealed class Journal : IDisposable
 
     public static string Now() => DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-    // ---- Bots et champion ----
+    // ---- Bots and champion ----
 
     public void SaveBot(string hash, string source) =>
         Exec("INSERT OR IGNORE INTO bots (hash, source, cree_le) VALUES ($h, $s, $t)", ("$h", hash), ("$s", source), ("$t", Now()));
@@ -151,7 +151,7 @@ public sealed class Journal : IDisposable
     public void RetireChampion(long championId) =>
         Exec("UPDATE champions SET retire = 1 WHERE id = $i", ("$i", championId));
 
-    // ---- Essais ----
+    // ---- Trials ----
 
     public long StartTrial(string championHash, string penseur, string codeur)
     {
@@ -160,7 +160,7 @@ public sealed class Journal : IDisposable
         return Convert.ToInt64(Scalar("SELECT last_insert_rowid()"), CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Recalcule les idées enregistrées vides à partir de leur note. Renvoie le nombre réparé.</summary>
+    /// <summary>Computes again the ideas recorded empty from their note. Returns how many were repaired.</summary>
     public int RepairIdeas(Func<string, string> ideaOf)
     {
         var broken = Query(
@@ -200,7 +200,7 @@ public sealed class Journal : IDisposable
         }
     }
 
-    /// <summary>Consommation moyenne par rôle sur les derniers essais mesurés par rôle.</summary>
+    /// <summary>Mean token use per role over the last trials measured for that role.</summary>
     public (int Trials, double Penseur, double Codeur, double RegardNeuf, double Total) TokenAverages(int last) =>
         Query("""
             SELECT COUNT(*), AVG(tokens_penseur), AVG(tokens_codeur), AVG(tokens_regard_neuf), AVG(tokens) FROM (
@@ -218,7 +218,7 @@ public sealed class Journal : IDisposable
 
     /// <summary>Closes the trials left open by a stop, except the one that goes on (<see cref="ResumableTrial"/>).</summary>
     public int CloseInterruptedTrials(long? except = null) =>
-        Exec("UPDATE essais SET fin = $f, verdict = 'INTERROMPU', raison = 'arrêt pendant l''essai' WHERE fin IS NULL AND id IS NOT $k",
+        Exec("UPDATE essais SET fin = $f, verdict = 'INTERROMPU', raison = 'stopped during the trial' WHERE fin IS NULL AND id IS NOT $k",
             ("$f", Now()), ("$k", except));
 
     /// <summary>
@@ -257,7 +257,7 @@ public sealed class Journal : IDisposable
     public int TrialsSince(DateTime utc) =>
         Convert.ToInt32(Scalar("SELECT COUNT(*) FROM essais WHERE debut >= $t", ("$t", utc.ToString("O", CultureInfo.InvariantCulture))), CultureInfo.InvariantCulture);
 
-    /// <summary>Essais terminés sans promotion depuis la dernière promotion ou la dernière orientation.</summary>
+    /// <summary>Trials ended without promotion since the last promotion or the last direction.</summary>
     public int NonKeptSinceLastChange()
     {
         var since = Scalar("""
@@ -277,7 +277,7 @@ public sealed class Journal : IDisposable
         r.GetInt64(0), r.GetString(1), Str(r, 2), Str(r, 3), Str(r, 4),
         r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), Str(r, 8), Str(r, 9), Str(r, 10), Str(r, 11));
 
-    // ---- Parties ----
+    // ---- Games ----
 
     public void AddLocalGame(long trialId, long seed, int candidatePlayer, string result, string? fault) =>
         Exec("""
@@ -310,7 +310,7 @@ public sealed class Journal : IDisposable
     public void AddOrientation(long? trialId, string text) =>
         Exec("INSERT INTO orientations (essai_id, texte, cree_le) VALUES ($e, $t, $d)", ("$e", trialId), ("$t", text), ("$d", Now()));
 
-    // ---- Classement et historique, pour la page de suivi ----
+    // ---- Ranking and history, for the status page ----
 
     public void AddRanking(CodinGameApi.RankingSnapshot r) =>
         Exec("""
@@ -328,12 +328,12 @@ public sealed class Journal : IDisposable
         Query("SELECT id, bot_hash, essai_id, depuis FROM champions ORDER BY id",
             r => new ChampionEntry(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt64(2), Date(r.GetString(3))));
 
-    /// <summary>Victoires du bot contre chaque adversaire du banc : (adversaire, victoires, parties).</summary>
+    /// <summary>Wins of the bot against each bench opponent: (opponent, wins, games).</summary>
     public IReadOnlyList<(string Opponent, int Wins, int Games)> BenchSummary(string botHash) =>
         Query("SELECT adversaire, SUM(resultat = $w), COUNT(*) FROM parties_banc WHERE bot_hash = $b GROUP BY adversaire ORDER BY adversaire",
             r => (r.GetString(0), r.GetInt32(1), r.GetInt32(2)), ("$b", botHash), ("$w", Arena.Results.Win));
 
-    /// <summary>L'essai en cours, s'il y en a un : numéro, début et idée (vide tant que le penseur n'a pas répondu).</summary>
+    /// <summary>The running trial, if any: number, start and idea (empty until the thinker has answered).</summary>
     public (long Id, DateTime Start, string? Idea)? CurrentTrial() =>
         Query("SELECT id, debut, idee FROM essais WHERE fin IS NULL ORDER BY id DESC LIMIT 1",
             r => ((long Id, DateTime Start, string? Idea)?)(r.GetInt64(0), Date(r.GetString(1)), Str(r, 2))).FirstOrDefault();
@@ -400,7 +400,7 @@ public sealed class Journal : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    // ---- Accès SQL ----
+    // ---- SQL access ----
 
     private int Exec(string sql, params (string Name, object? Value)[] args)
     {

@@ -1,5 +1,5 @@
-# État du VPS (processeur, charge, mémoire, disques), envoyé au dashboard Aspire.
-# Le collecteur lit le système de la machine, monté en lecture seule sur /hostfs.
+# State of the VPS (processor, load, memory, disks), sent to the Aspire dashboard.
+# The collector reads the machine's system, mounted read-only on /hostfs.
 receivers:
   host_metrics:
     root_path: /hostfs

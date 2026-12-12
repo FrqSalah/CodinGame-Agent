@@ -43,15 +43,15 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
                 // A cut answer is usually a one-off (the thinker on High, about one run in six, writes
                 // tens of thousands of characters instead of its note), and so is a provider error
                 // (2026-12-08: one upstream error set DeepSeek aside for 5 hours): the same model is asked again.
-                log.LogWarning("Modèle {Modele} : {Quoi} ({Raison}), appel relancé une fois avec le même modèle",
-                    model, IsOverrun(result.Error) ? "réponse inachevée" : "erreur passagère", result.Error);
+                log.LogWarning("Model {Modele}: {Quoi} ({Raison}), call made once more with the same model",
+                    model, IsOverrun(result.Error) ? "unfinished answer" : "passing error", result.Error);
                 result = await inner.RunAsync(attempt, ct);
             }
 
             if (!result.Success && IsOverrun(result.Error))
             {
                 // Cut twice: the model stays usable, but this call moves to the next one, without blocking it.
-                log.LogWarning("Modèle {Modele} : réponse encore inachevée ({Raison}), appel retenté avec le suivant de la chaîne",
+                log.LogWarning("Model {Modele}: answer unfinished again ({Raison}), call tried with the next one in the chain",
                     model, result.Error);
                 last = result;
                 continue;
@@ -61,7 +61,7 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
             {
                 if (result.Success && model != request.Settings.Modele)
                 {
-                    log.LogInformation("Agent {Role} : modèle de secours {Modele} utilisé", request.Role, model);
+                    log.LogInformation("Agent {Role}: backup model {Modele} used", request.Role, model);
                 }
 
                 return result with { Model = model };
@@ -69,15 +69,15 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
 
             var blockedUntil = DateTime.UtcNow + (request.BlockFor ?? DefaultBlock);
             Block(model, blockedUntil);
-            log.LogWarning("Modèle {Modele} indisponible ({Raison}) : écarté jusqu'à {Jusqua:HH:mm} UTC, passage au suivant",
+            log.LogWarning("Model {Modele} unavailable ({Raison}): set aside until {Jusqua:HH:mm} UTC, moving to the next one",
                 model, result.Error, blockedUntil);
             last = result;
         }
 
-        var blocked = string.Join(", ", Blocked().Select(b => $"{b.Key} jusqu'à {b.Value:HH:mm} UTC"));
+        var blocked = string.Join(", ", Blocked().Select(b => $"{b.Key} until {b.Value:HH:mm} UTC"));
         return last is null
-            ? new AgentResult(false, "", $"aucun modèle utilisable dans la chaîne ({blocked})", 0, 0)
-            : last with { Error = $"aucun modèle de la chaîne n'a abouti (écartés : {(blocked.Length > 0 ? blocked : "aucun")}) ; dernière erreur : {last.Error}" };
+            ? new AgentResult(false, "", $"no usable model in the chain ({blocked})", 0, 0)
+            : last with { Error = $"no model of the chain succeeded (set aside: {(blocked.Length > 0 ? blocked : "none")}); last error: {last.Error}" };
     }
 
     public async Task<AgentStatus> CheckAsync(CancellationToken ct)
@@ -93,7 +93,7 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
 
     public Task GrantAsync(string directory, CancellationToken ct) => inner.GrantAsync(directory, ct);
 
-    /// <summary>Modèles actuellement écartés, avec la fin de leur blocage.</summary>
+    /// <summary>Models set aside now, with the end of their block.</summary>
     public IReadOnlyDictionary<string, DateTime> Blocked()
     {
         lock (_gate)
@@ -103,21 +103,21 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
     }
 
     /// <summary>
-    /// L'erreur dit-elle que le modèle est à sa limite ou indisponible ? Un dépassement de la limite
-    /// de tokens d'une seule réponse n'en est pas un : le modèle reste utilisable.
+    /// Does the error say the model is at its limit or unavailable? Going over the token limit
+    /// of a single answer is not that: the model stays usable.
     /// </summary>
     internal static bool IsExhausted(string? error) =>
         error is not null && !IsOverrun(error) && Exhausted().IsMatch(error);
 
     /// <summary>
-    /// L'erreur dit-elle que la réponse est inachevée : coupée à la limite de tokens de sortie, ou
-    /// arrêtée par le délai ? Le modèle n'est pas en cause durablement ; seul cet appel change de modèle.
+    /// Does the error say the answer is unfinished: cut at the output token limit, or
+    /// stopped by the time limit? The model is not lastingly at fault; only this call changes model.
     /// </summary>
     internal static bool IsOverrun(string? error) => error is not null && Overrun().IsMatch(error);
 
     /// <summary>
-    /// L'erreur vient-elle du fournisseur du modèle, sans dire qu'une limite est atteinte ? Elle
-    /// passe souvent d'elle-même : l'appel est relancé une fois avant d'écarter le modèle.
+    /// Does the error come from the model's provider, without saying a limit is reached? It
+    /// often passes by itself: the call is made once more before the model is set aside.
     /// </summary>
     internal static bool IsTransient(string? error) => error is not null && !IsOverrun(error) && Transient().IsMatch(error);
 
@@ -158,7 +158,7 @@ public sealed partial class FallbackAgentRunner(IAgentRunner inner, FarmPaths pa
         RegexOptions.IgnoreCase)]
     private static partial Regex Exhausted();
 
-    [GeneratedRegex(@"output token|cut off|print timeout|response is partial|durée maximale dépassée", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"output token|cut off|print timeout|response is partial|time limit exceeded", RegexOptions.IgnoreCase)]
     private static partial Regex Overrun();
 
     [GeneratedRegex(@"provider error", RegexOptions.IgnoreCase)]

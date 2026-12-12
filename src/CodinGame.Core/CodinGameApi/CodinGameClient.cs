@@ -9,10 +9,10 @@ namespace CodinGame.Core.CodinGameApi;
 
 public class CodinGameException(string message) : Exception(message);
 
-/// <summary>Le token est absent ou refusé : il faut le renouveler, ne jamais réessayer.</summary>
+/// <summary>The token is missing or refused: it must be renewed, never retried.</summary>
 public sealed class TokenRejectedException(string message) : CodinGameException(message);
 
-/// <summary>Une limite de l'API est atteinte pour longtemps : il faut attendre <see cref="RetryAfter"/>.</summary>
+/// <summary>An API limit is reached for a long time: wait for <see cref="RetryAfter"/>.</summary>
 public sealed class QuotaExhaustedException(string message, TimeSpan retryAfter) : CodinGameException(message)
 {
     public TimeSpan RetryAfter { get; } = retryAfter;
@@ -22,20 +22,20 @@ public sealed record PuzzleInfo(string League, int PlayersMin, int PlayersMax, I
 
 public sealed record TestGameResult(GameLog? Log, string? Failure);
 
-/// <summary>Place du bot soumis : rang mondial, score, ligue et rang dans la ligue.</summary>
+/// <summary>Place of the submitted bot: world rank, score, league and rank in the league.</summary>
 public sealed record RankingSnapshot(int Rank, int Total, double Score, string League, int LeagueRank, int LeagueTotal, int Percentage, long? SubmissionId = null);
 
 /// <summary>
-/// Seul point d'accès à l'API publique CodinGame. Le token est relu à chaque appel et
-/// n'apparaît jamais dans un journal ni une erreur. Une seule partie de test à la fois ;
-/// les limites sont lues dans chaque réponse, jamais supposées. La soumission au classement
-/// n'est appelée que si la configuration l'autorise (<c>api.soumettre_champions</c>).
+/// The only access to the CodinGame public API. The token is read again at each call and
+/// never shows in a log or an error. One test game at a time;
+/// the limits are read from each answer, never assumed. Submission to the leaderboard
+/// is called only if the configuration allows it (<c>api.soumettre_champions</c>).
 /// </summary>
 public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<CodinGameClient> log)
 {
     public const string BaseUrl = "https://www.codingame.com/api/v1";
 
-    /// <summary>Au-delà de ce délai d'attente, on rend la main au lieu de bloquer.</summary>
+    /// <summary>Beyond this wait, give control back instead of blocking.</summary>
     private static readonly TimeSpan MaxInlineWait = TimeSpan.FromMinutes(16);
 
     private static readonly SemaphoreSlim TestGameGate = new(1, 1);
@@ -51,7 +51,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
             p.TryGetProperty("statement", out var s) ? s.GetString() ?? "" : "");
     }
 
-    /// <summary>Identifiants des dernières parties classées du bot soumis (pour y relever des cartes réelles).</summary>
+    /// <summary>Ids of the latest ranked games of the submitted bot (to read real maps from them).</summary>
     public async Task<IReadOnlyList<long>> GetBattleGameIdsAsync(string puzzle, int max, CancellationToken ct)
     {
         var ids = new List<long>();
@@ -82,7 +82,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
     public async Task<GameLog> GetGameAsync(long gameId, CancellationToken ct) =>
         GameLog.Parse(await SendAsync(HttpMethod.Get, $"/games/{gameId}?format=json", null, ct));
 
-    /// <summary>Joue une partie de test et attend sa fin. <paramref name="options"/> rejoue une carte précise.</summary>
+    /// <summary>Plays a test game and waits for its end. <paramref name="options"/> replays a given map.</summary>
     public async Task<TestGameResult> PlayTestGameAsync(
         string puzzle, string language, string code, string opponent, string? options, CancellationToken ct)
     {
@@ -111,7 +111,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
             Telemetry.ApiGames.Add(1);
             return r.GetProperty("status").GetString() == "done"
                 ? new TestGameResult(GameLog.Parse(r.GetProperty("log")), null)
-                : new TestGameResult(null, Text(r, "failure") ?? "échec sans détail");
+                : new TestGameResult(null, Text(r, "failure") ?? "failure without detail");
         }
         finally
         {
@@ -119,7 +119,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
         }
     }
 
-    /// <summary>Soumet un bot au classement. Peut faire changer de ligue, donc de règles.</summary>
+    /// <summary>Submits a bot to the leaderboard. May change the league, so the rules.</summary>
     public async Task<long> SubmitAsync(string puzzle, string language, string code, CancellationToken ct)
     {
         var r = await SendAsync(HttpMethod.Post, $"/puzzles/{puzzle}/submissions",
@@ -127,7 +127,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
         return r.GetProperty("submission_id").GetInt64();
     }
 
-    /// <summary>Joueurs de notre ligue contre qui des parties de test sont permises, avec leur rang.</summary>
+    /// <summary>Players of our league against whom test games are allowed, with their rank.</summary>
     public async Task<IReadOnlyList<(string AgentId, int Rank)>> GetOpponentsAsync(string puzzle, CancellationToken ct)
     {
         var r = await SendAsync(HttpMethod.Get, $"/puzzles/{puzzle}/opponents", null, ct);
@@ -139,7 +139,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
             : [];
     }
 
-    /// <summary>Classement actuel du bot soumis, ou null s'il n'y en a pas encore.</summary>
+    /// <summary>Current ranking of the submitted bot, or null if there is none yet.</summary>
     public async Task<RankingSnapshot?> GetRankingAsync(string puzzle, CancellationToken ct)
     {
         var p = await SendAsync(HttpMethod.Get, $"/puzzles/{puzzle}/progress", null, ct);
@@ -217,10 +217,10 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
 
         if (wait > MaxPacingWait)
         {
-            throw new QuotaExhaustedException("Fenêtre de parties de test CodinGame épuisée.", wait);
+            throw new QuotaExhaustedException("CodinGame test game window used up.", wait);
         }
 
-        log.LogInformation("Parties de test : fenêtre épuisée, attente de {Seconds} s", (int)wait.TotalSeconds);
+        log.LogInformation("Test games: window used up, waiting {Seconds} s", (int)wait.TotalSeconds);
         await Task.Delay(wait, ct);
     }
 
@@ -263,7 +263,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
             switch (response.StatusCode)
             {
                 case HttpStatusCode.Unauthorized:
-                    throw new TokenRejectedException($"Token CodinGame refusé ({problem}). Il faut en obtenir un nouveau.");
+                    throw new TokenRejectedException($"CodinGame token refused ({problem}). A new one is needed.");
 
                 case HttpStatusCode.TooManyRequests:
                     var wait = RetryAfter(response, json);
@@ -272,17 +272,17 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
                         throw new QuotaExhaustedException($"Limite CodinGame atteinte ({problem}).", wait);
                     }
 
-                    log.LogInformation("Limite CodinGame : attente de {Seconds} s ({Problem})", (int)wait.TotalSeconds, problem);
+                    log.LogInformation("CodinGame limit: waiting {Seconds} s ({Problem})", (int)wait.TotalSeconds, problem);
                     await Task.Delay(wait, ct);
                     continue;
 
                 case HttpStatusCode.Conflict when json.ValueKind == JsonValueKind.Object && json.TryGetProperty("poll_url", out var running) && attempt < 5:
-                    log.LogInformation("Une partie de test est déjà en cours : attente de sa fin");
+                    log.LogInformation("A test game is already running: waiting for its end");
                     await SendAsync(HttpMethod.Get, running.GetString()!.Replace("/api/v1", "") + "?wait=30", null, ct);
                     continue;
 
                 default:
-                    throw new CodinGameException($"{method} {path} : {problem}");
+                    throw new CodinGameException($"{method} {path}: {problem}");
             }
         }
     }
@@ -306,7 +306,7 @@ public sealed class CodinGameClient(HttpClient http, string tokenFile, ILogger<C
 
         var parts = new[] { Text(json, "title"), Text(json, "detail"), Text(json, "code"), Text(json, "hint") }
             .Where(s => !string.IsNullOrWhiteSpace(s));
-        return $"HTTP {(int)status} : {string.Join(" — ", parts)}";
+        return $"HTTP {(int)status}: {string.Join(" — ", parts)}";
     }
 
     private static TimeSpan RetryAfter(HttpResponseMessage response, JsonElement json)

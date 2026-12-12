@@ -5,7 +5,7 @@ using CodinGame.Core.Data;
 
 namespace CodinGame.Core.Pipeline;
 
-/// <summary>Ce qu'un essai a besoin de connaître de sa pipeline.</summary>
+/// <summary>What a trial needs to know of its pipeline.</summary>
 public sealed class PipelineContext(string name, PipelinePaths paths, PipelineConfig config, Journal journal)
 {
     public string Name { get; } = name;
@@ -30,7 +30,7 @@ public sealed class PipelineContext(string name, PipelinePaths paths, PipelineCo
             var build = await builder.BuildAsync(await File.ReadAllTextAsync(path, ct), ct);
             if (!build.Success)
             {
-                throw new InvalidOperationException($"L'adversaire extérieur {path} ne compile pas : {build.Errors[..Math.Min(200, build.Errors.Length)]}");
+                throw new InvalidOperationException($"The outside opponent {path} does not build: {build.Errors[..Math.Min(200, build.Errors.Length)]}");
             }
 
             exes[Path.GetFileNameWithoutExtension(path)] = build.Executable!;
@@ -70,7 +70,7 @@ public sealed class PipelineContext(string name, PipelinePaths paths, PipelineCo
     public static string FormerChampionName(ScoredChampion c) =>
         $"champion-{(c.TrialId is { } t ? t.ToString(CultureInfo.InvariantCulture) : c.Hash[..Math.Min(8, c.Hash.Length)])}";
 
-    /// <summary>Joue le banc pour un bot (les situations déjà au journal ne sont pas rejouées) et renvoie ses résultats.</summary>
+    /// <summary>Plays the bench for a bot (cases already in the journal are not played again) and returns its results.</summary>
     public async Task<Dictionary<BenchCase, string>> PlayBenchAsync(
         string botHash, string botExe, IReadOnlyDictionary<string, string> opponents, Action<BenchCase, MatchResult>? onFault,
         Microsoft.Extensions.Logging.ILogger log, CancellationToken ct)
@@ -89,7 +89,7 @@ public sealed class PipelineContext(string name, PipelinePaths paths, PipelineCo
         return cases.ToDictionary(c => c, c => all[c]);
     }
 
-    /// <summary>Remplace les repères d'un gabarit de consigne par les valeurs de la pipeline.</summary>
+    /// <summary>Replaces the markers of a prompt template with the pipeline's values.</summary>
     public string Fill(string template) => template
         .Replace("{jeu}", Config.Jeu)
         .Replace("{ligue}", string.Join(" / ", Config.Ligues))

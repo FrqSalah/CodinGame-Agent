@@ -45,7 +45,7 @@ public static class LossCauses
 
     public static readonly string[] All = [Fault, Blocking, Speed, Finish, Other];
 
-    /// <summary>What each cause means, for the agents (English) and for the status page (French).</summary>
+    /// <summary>What each cause means, for the agents (long) and for the status page (short).</summary>
     public static string English(string cause) => cause switch
     {
         Fault => "fault: timeout, crash or invalid output",
@@ -55,13 +55,13 @@ public static class LossCauses
         _ => "other: none of the above",
     };
 
-    public static string French(string cause) => cause switch
+    public static string Short(string cause) => cause switch
     {
-        Fault => "Faute (temps, plantage, sortie invalide)",
-        Blocking => "Bataille de blocage perdue",
-        Speed => "Coureur plus lent",
-        Finish => "Arrivée serrée",
-        _ => "Autre",
+        Fault => "Fault (time, crash, invalid output)",
+        Blocking => "Blocking battle lost",
+        Speed => "Slower runner",
+        Finish => "Close finish",
+        _ => "Other",
     };
 }
 
@@ -268,7 +268,7 @@ public static class RaceAnalysis
 
     // ---- Turns of a CodinGame game, replayed ----
 
-    /// <summary>The checkpoints of a CodinGame game, from its options (« map=x y x y … »), or null.</summary>
+    /// <summary>The checkpoints of a CodinGame game, from its options ("map=x y x y …"), or null.</summary>
     public static IReadOnlyList<(int X, int Y)>? MapOf(string options)
     {
         var line = options.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("map=", StringComparison.Ordinal));

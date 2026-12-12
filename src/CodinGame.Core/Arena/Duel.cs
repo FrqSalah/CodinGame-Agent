@@ -13,13 +13,13 @@ public sealed record DuelOutcome(int Wins, int Losses, int Draws, SprtDecision D
 public sealed record PlayedGame(long Seed, int Seat, string Result, string? Fault);
 
 /// <summary>
-/// Fait s'affronter le candidat et le champion dans le simulateur, jusqu'à ce que le test
-/// séquentiel tranche. Chaque graine (donc chaque circuit) est jouée deux fois, places
-/// échangées, pour que l'avantage d'une place ne compte pas. Les graines vont de 1 à N :
-/// tous les essais sont mesurés sur les mêmes circuits. Une faute du candidat arrête tout.
+/// Plays the candidate against the champion in the simulator, until the sequential test
+/// decides. Each seed (so each track) is played twice, seats swapped, so that the
+/// advantage of a seat does not count. Seeds go from 1 to N:
+/// every trial is measured on the same tracks. A fault of the candidate stops everything.
 /// Second round: a duel that reaches its cap without a verdict, with a candidate that leads,
 /// goes on with a lower bar (<c>arene.elo1_prolongation</c>) up to <c>arene.parties_prolongation</c>
-/// games. Near the top, gains are small: 52 to 53 % of wins needs about 2,000 games to be proven.
+/// games. Near the top, gains are small: 52 to 53% of wins needs about 2,000 games to be proven.
 /// A duel stopped by a restart goes on from its journaled games (<c>played</c>), in the round it was in.
 /// </summary>
 public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
@@ -83,8 +83,8 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
 
         if (done.Count > 0)
         {
-            log.LogInformation("Duel repris : {Wins} V / {Losses} D / {Draws} N déjà joués{Round}", wins, losses, draws,
-                limit > settings.PartiesMax ? ", en deuxième manche" : "");
+            log.LogInformation("Duel resumed: {Wins} W / {Losses} L / {Draws} D already played{Round}", wins, losses, draws,
+                limit > settings.PartiesMax ? ", in the second round" : "");
         }
 
         if (fault is not null || decision != SprtDecision.Continue)
@@ -158,7 +158,7 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
                 }
                 catch (OperationCanceledException) when (stop.IsCancellationRequested)
                 {
-                    // Partie abandonnée : le duel est déjà tranché.
+                    // Game dropped: the duel is already decided.
                 }
                 finally
                 {
@@ -172,7 +172,7 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
 
         if (fault is null && decision == SprtDecision.Continue && ShouldProlong(settings, limit, second.Llr(wins, losses)))
         {
-            log.LogInformation("Deuxième manche, de {De} à {A} parties avec une barre plus basse (+{Elo} Elo) : le candidat mène ({Wins} V / {Losses} D, LLR {Llr:F2})",
+            log.LogInformation("Second round, from {De} to {A} games with a lower bar (+{Elo} Elo): the candidate leads ({Wins} W / {Losses} L, LLR {Llr:F2})",
                 limit, settings.PartiesProlongation, settings.Elo1Prolongation, wins, losses, second.Llr(wins, losses));
             sprt = second;
             limit = settings.PartiesProlongation;
@@ -188,13 +188,13 @@ public sealed class Duel(RefereeGame game, ArenaSettings settings, ILogger log)
 
         if (fault is null && decision == SprtDecision.Continue)
         {
-            // Plafond de parties atteint sans verdict : l'écart, s'il existe, est trop petit pour être mesuré.
+            // Game cap reached without a verdict: the gap, if any, is too small to be measured.
             decision = SprtDecision.NotBetter;
         }
 
         var outcome = new DuelOutcome(wins, losses, draws, fault is null ? decision : SprtDecision.NotBetter, sprt.Llr(wins, losses), fault);
-        log.LogInformation("Duel terminé : {Wins} V / {Losses} D / {Draws} N, LLR {Llr:F2}, décision {Decision}{Fault}",
-            wins, losses, draws, outcome.Llr, outcome.Decision, fault is null ? "" : $", faute du candidat : {fault}");
+        log.LogInformation("Duel over: {Wins} W / {Losses} L / {Draws} D, LLR {Llr:F2}, decision {Decision}{Fault}",
+            wins, losses, draws, outcome.Llr, outcome.Decision, fault is null ? "" : $", fault of the candidate: {fault}");
         return outcome;
     }
 

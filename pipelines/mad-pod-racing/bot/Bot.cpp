@@ -1,6 +1,6 @@
-// Bot de départ — Mad Pod Racing, ligues Gold et Legend (deux pods par joueur).
-// Pod 0 : coureur. Pod 1 : bloqueur, qui se place devant le meilleur pod adverse.
-// Point de départ volontairement simple : la boucle d'amélioration le fera évoluer.
+// Starting bot — Mad Pod Racing, Gold and Legend leagues (two pods per player).
+// Pod 0: runner. Pod 1: blocker, which stands in front of the best opposing pod.
+// Deliberately simple starting point: the improvement loop makes it evolve.
 #pragma GCC optimize("O2")
 #include <bits/stdc++.h>
 using namespace std;
@@ -15,17 +15,17 @@ static double norm(Vec a) { return hypot(a.x, a.y); }
 
 struct Pod {
     Vec p, v;
-    double angle = -1;  // degrés ; -1 au premier tour
+    double angle = -1;  // degrees; -1 on the first turn
     int next = 1;
-    int passed = 0;     // checkpoints franchis depuis le départ
+    int passed = 0;     // checkpoints passed since the start
 };
 
 static int laps, cpCount;
 static vector<Vec> cps;
 
-// Écart signé, en degrés, entre l'orientation du pod et la direction d'un point.
+// Signed gap, in degrees, between the pod's facing and the direction of a point.
 static double turnNeeded(const Pod& pod, Vec target) {
-    if (pod.angle < 0) return 0;  // premier tour : rotation libre
+    if (pod.angle < 0) return 0;  // first turn: free rotation
     double want = atan2(target.y - pod.p.y, target.x - pod.p.x) * 180.0 / M_PI;
     double d = fmod(want - pod.angle + 540.0, 360.0) - 180.0;
     return d;
@@ -35,7 +35,7 @@ static double progress(const Pod& pod) {
     return pod.passed * 100000.0 - norm(cps[pod.next] - pod.p);
 }
 
-// Les deux pods se toucheront-ils au prochain tour, et assez fort pour qu'un bouclier serve ?
+// Will the two pods touch next turn, hard enough for a shield to help?
 static bool hardHit(const Pod& a, const Pod& b, double minSpeed) {
     Vec na = a.p + a.v, nb = b.p + b.v;
     return norm(na - nb) < 850 && norm(a.v - b.v) > minSpeed;
@@ -70,12 +70,12 @@ int main() {
             pod.next = next;
         }
 
-        // --- Coureur ---
+        // --- Runner ---
         Pod& run = mine[0];
         Vec cp = cps[run.next];
         double dist = norm(cp - run.p);
         Vec target = cp - run.v * 3.0;
-        // Arrivée lancée : on vise déjà le checkpoint suivant pour enchaîner le virage.
+        // Flying arrival: aim at the next checkpoint already, to carry the turn.
         if (dist < norm(run.v) * 3.0) target = cps[(run.next + 1) % cpCount] - run.v * 3.0;
         double t = turnNeeded(run, target);
         string runCmd;
@@ -87,19 +87,19 @@ int main() {
         } else runCmd = to_string(thrustFor(t, dist));
         cout << (int)target.x << " " << (int)target.y << " " << runCmd << endl;
 
-        // --- Bloqueur : se placer sur le chemin du meilleur pod adverse ---
+        // --- Blocker: stand in the path of the best opposing pod ---
         Pod& block = mine[1];
         const Pod& leader = progress(theirs[0]) >= progress(theirs[1]) ? theirs[0] : theirs[1];
         Vec aim;
-        if (norm(leader.p - block.p) < 2000) aim = leader.p + leader.v * 2.0;  // intercepter
-        else aim = cps[leader.next];                                            // l'attendre
+        if (norm(leader.p - block.p) < 2000) aim = leader.p + leader.v * 2.0;  // intercept
+        else aim = cps[leader.next];                                            // wait for it
         Vec btarget = aim - block.v * 2.0;
         double bt = turnNeeded(block, btarget);
         string blockCmd;
         if (turn > 0 && hardHit(block, leader, 350)) blockCmd = "SHIELD";
         else {
             int th = thrustFor(bt, 5000);
-            if (norm(cps[leader.next] - block.p) < 800 && norm(leader.p - block.p) > 3000) th = 0;  // déjà en place
+            if (norm(cps[leader.next] - block.p) < 800 && norm(leader.p - block.p) > 3000) th = 0;  // already in place
             blockCmd = to_string(th);
         }
         cout << (int)btarget.x << " " << (int)btarget.y << " " << blockCmd << endl;

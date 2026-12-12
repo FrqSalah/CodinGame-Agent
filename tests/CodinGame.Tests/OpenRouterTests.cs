@@ -140,7 +140,7 @@ public class OpenRouterTests
         var result = await runner.RunAsync(new AgentRequest("penseur", role, ".", "p"), TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
-        Assert.Contains("aucune clé", result.Error);
+        Assert.Contains("no key", result.Error);
         Assert.False(FallbackAgentRunner.IsExhausted(result.Error));
         Assert.Null(handler.Body);
     }
@@ -151,7 +151,7 @@ public class OpenRouterTests
         // Real answer of OpenRouter to a wrong key, 2026-12-05.
         var outcome = OpenRouterRunner.Read(HttpStatusCode.Unauthorized, """{"error":{"message":"Missing Authentication header","code":401}}""");
 
-        Assert.Contains("clé refusée", outcome.Error);
+        Assert.Contains("key refused", outcome.Error);
         Assert.False(FallbackAgentRunner.IsExhausted(outcome.Error));
         Assert.False(FallbackAgentRunner.IsOverrun(outcome.Error));
     }

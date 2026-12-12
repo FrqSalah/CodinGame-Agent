@@ -9,15 +9,14 @@
 .Agent
 
 # =====================================================================
-# Secrets (ajoute 2026-11-05)
-# Miroir du bloc secrets de .gitignore : les deux listes doivent rester
-# alignees. .gitignore protege l'historique, .dockerignore protege les
-# couches d'image -- et une couche n'oublie pas : un fichier ajoute puis
-# supprime plus loin reste lisible dans l'image.
-# Ce n'est pas theorique : .github/workflows/deploy.yml fait
-# `cp env.template .env` DANS le repertoire de build, puis construit au
-# meme endroit. Sans ces motifs, `COPY . .` embarque ce .env.
-# Voir .Agent/CODINGAME_API.md section 2.1.
+# Secrets (added 2026-11-05)
+# Mirror of the secrets block of .gitignore: the two lists must stay
+# aligned. .gitignore protects the history, .dockerignore protects the
+# image layers, and a layer does not forget: a file added, then
+# deleted further on, is still readable in the image.
+# Without these patterns, a `COPY . .` would carry any .env left
+# in the build folder.
+# See .Agent/PIPELINE_SPEC.md section 13.
 # =====================================================================
 .env
 .env.*
@@ -39,7 +38,7 @@ id_ed25519
 .npmrc
 .config/codingame/
 
-# Données locales de la ferme
+# Local farm data
 farm-data
 **/bin
 **/obj

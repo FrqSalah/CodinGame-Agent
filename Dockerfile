@@ -1,13 +1,13 @@
-# ---- Moteur du jeu : robostac/coders-strike-back-referee (MIT), version figée ----
+# ---- Game engine: robostac/coders-strike-back-referee (MIT), pinned version ----
 FROM golang:1.24-bookworm AS referee
 ARG CSBREF_COMMIT=f96d1960cbb861a7191760034620aaa51f057767
 RUN git clone --quiet https://github.com/robostac/coders-strike-back-referee /src/csbref \
  && cd /src/csbref && git checkout --quiet "$CSBREF_COMMIT" \
  && CGO_ENABLED=0 go build -o /out/csbref csbref.go
 
-# ---- Adversaires extérieurs du banc : bots publiés par d'autres joueurs, versions figées ----
-# regismeyssonnier/MadPodRacingLegend (GPL-3.0) et inoryy/csb-ai-starter (MIT). Utilisés seulement
-# comme adversaires des parties locales, jamais recopiés dans ce dépôt ni distribués.
+# ---- Outside bench opponents: bots published by other players, pinned versions ----
+# regismeyssonnier/MadPodRacingLegend (GPL-3.0) and inoryy/csb-ai-starter (MIT). Used only
+# as opponents in local games, never copied into this repository nor distributed.
 FROM golang:1.24-bookworm AS sparring
 ARG REGIS_COMMIT=8cd3355ad408f1e1aa4fd83d3090e117a6dc5b70
 ARG INORYY_COMMIT=6d1132b302374c208aa56c4832ce8214dd22dc5b
@@ -22,7 +22,7 @@ RUN git clone --quiet https://github.com/regismeyssonnier/MadPodRacingLegend /sr
  && cp /src/regis/LICENSE /out/sparring/LICENSE-regismeyssonnier \
  && cp /src/inoryy/LICENSE /out/sparring/LICENSE-inoryy
 
-# ---- Compilation et tests (les tests jouent de vraies parties avec le moteur) ----
+# ---- Build and tests (the tests play real games with the engine) ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
 COPY --from=referee /out/csbref /usr/local/bin/csbref
@@ -34,20 +34,20 @@ COPY pipelines/ pipelines/
 RUN dotnet test --project tests/CodinGame.Tests/CodinGame.Tests.csproj -c Release
 RUN dotnet publish src/CodinGame.Cli/CodinGame.Cli.csproj -c Release -o /app
 
-# ---- Exécution ----
+# ---- Run ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends \
       g++ ca-certificates curl dbus dbus-x11 gnome-keyring libsecret-tools util-linux \
  && rm -rf /var/lib/apt/lists/*
 
-# Antigravity CLI : script officiel, binaire vérifié par SHA-512, mises à jour automatiques coupées.
+# Antigravity CLI: official script, binary checked by SHA-512, automatic updates turned off.
 RUN curl -fsSL https://antigravity.google/cli/install.sh -o /tmp/agy-install.sh \
  && bash /tmp/agy-install.sh --dir /usr/local/bin \
  && rm -rf /tmp/agy-install.sh /root/.cache/antigravity \
  && agy --version
 
-# L'agent et les bots tournent chacun sous leur propre utilisateur, sans accès au token
-# CodinGame ni à la connexion d'Antigravity.
+# The agent and the bots each run as their own user, without access to the CodinGame
+# token or to the Antigravity login.
 RUN useradd --create-home --uid 1001 agent && useradd --no-create-home --uid 1002 bot
 
 COPY --from=referee /out/csbref /usr/local/bin/csbref

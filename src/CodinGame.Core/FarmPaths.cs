@@ -1,9 +1,9 @@
 namespace CodinGame.Core;
 
 /// <summary>
-/// Emplacements de la ferme, lus dans l'environnement :
-/// <c>FARM_DATA</c> (données vivantes, modifiables), <c>FARM_SEED</c> (pipelines livrées
-/// avec l'application), <c>CODINGAME_TOKEN_FILE</c> (token, hors dépôt).
+/// Locations of the farm, read from the environment:
+/// <c>FARM_DATA</c> (live data, editable), <c>FARM_SEED</c> (pipelines shipped
+/// with the application), <c>CODINGAME_TOKEN_FILE</c> (token, outside the repository).
 /// </summary>
 public sealed class FarmPaths
 {
@@ -30,7 +30,7 @@ public sealed class FarmPaths
         Environment.GetEnvironmentVariable("OPENROUTER_KEY_FILE")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "openrouter", "key"));
 
-    /// <summary>Les pipelines livrées : un dossier par jeu, contenant un <c>pipeline.json</c>.</summary>
+    /// <summary>The shipped pipelines: one folder per game, holding a <c>pipeline.json</c>.</summary>
     public IEnumerable<string> PipelineNames() =>
         Directory.Exists(SeedRoot)
             ? Directory.EnumerateDirectories(SeedRoot)
@@ -43,7 +43,7 @@ public sealed class FarmPaths
     public PipelinePaths Pipeline(string name) => new(Path.Combine(SeedRoot, name), Path.Combine(DataRoot, "pipelines", name));
 }
 
-/// <summary>Fichiers d'une pipeline : la graine (lecture seule) et le dossier de données (vivant).</summary>
+/// <summary>Files of a pipeline: the seed (read-only) and the data folder (live).</summary>
 public sealed class PipelinePaths(string seedDir, string dataDir)
 {
     public string SeedDir { get; } = seedDir;
@@ -54,22 +54,22 @@ public sealed class PipelinePaths(string seedDir, string dataDir)
     public string Journal => Path.Combine(DataDir, "matches.db");
     public string Rules => Path.Combine(DataDir, "regles.md");
 
-    /// <summary>Ce que les agents doivent savoir du moteur du jeu (livré avec la pipeline).</summary>
+    /// <summary>What the agents must know of the game engine (shipped with the pipeline).</summary>
     public string EngineNotes => Path.Combine(SeedDir, "moteur.md");
 
-    /// <summary>Techniques qui ont fait leurs preuves dans ce jeu, pour orienter le penseur (livré avec la pipeline).</summary>
+    /// <summary>Techniques proven in this game, to guide the thinker (shipped with the pipeline).</summary>
     public string Strategy => Path.Combine(SeedDir, "strategie.md");
     public string Orientation => Path.Combine(DataDir, "orientation.md");
     public string Trials => Path.Combine(DataDir, "essais");
     public string BotCache => Path.Combine(DataDir, "cache", "bots");
 
-    /// <summary>Le champion courant, gardé en clair pour que l'utilisateur puisse le lire ou le soumettre.</summary>
+    /// <summary>The current champion, kept in clear so that the user can read or submit it.</summary>
     public string ChampionFile(string botFile) => Path.Combine(DataDir, "champion" + Path.GetExtension(botFile));
 
-    /// <summary>Bot de départ livré avec la pipeline.</summary>
+    /// <summary>Starting bot shipped with the pipeline.</summary>
     public string SeedBot(string botFile) => Path.Combine(SeedDir, "bot", botFile);
 
-    /// <summary>Consignes de l'utilisateur : copiées une fois dans les données, puis modifiables.</summary>
+    /// <summary>The user's guidelines: copied once into the data, then editable.</summary>
     public string UserGuidance()
     {
         var data = Path.Combine(DataDir, "consignes.md");
@@ -83,7 +83,7 @@ public sealed class PipelinePaths(string seedDir, string dataDir)
         return data;
     }
 
-    /// <summary>Un gabarit de consigne d'agent : la version du dossier de données l'emporte si elle existe.</summary>
+    /// <summary>An agent prompt template: the data folder's version wins if it exists.</summary>
     public string Prompt(string role)
     {
         var data = Path.Combine(DataDir, "prompts", role + ".md");

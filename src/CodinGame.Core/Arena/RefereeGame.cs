@@ -3,12 +3,12 @@ using System.Globalization;
 
 namespace CodinGame.Core.Arena;
 
-/// <summary>Une connexion ligne à ligne vers un bot (processus réel ou faux bot de test).</summary>
+/// <summary>A line-by-line link to a bot (a real process or a fake test bot).</summary>
 public interface IBotConnection
 {
     Task SendAsync(IReadOnlyList<string> lines, CancellationToken ct);
 
-    /// <summary>Lit une ligne ; <c>null</c> si le bot ne répond pas à temps ou s'est arrêté.</summary>
+    /// <summary>Reads a line; <c>null</c> if the bot does not answer in time or has stopped.</summary>
     Task<string?> ReadLineAsync(TimeSpan timeout, CancellationToken ct);
 }
 
@@ -21,7 +21,7 @@ public enum FaultKind
     InvalidOutput,
 }
 
-/// <summary>Résultat d'une partie. <see cref="Winner"/> vaut -1 en cas d'égalité.</summary>
+/// <summary>Result of a game. <see cref="Winner"/> is -1 for a draw.</summary>
 public sealed record MatchResult(int Winner, IReadOnlyList<FaultKind> Faults, string? Detail = null)
 {
     public bool IsDraw => Winner < 0;
@@ -34,16 +34,16 @@ public sealed record MatchResult(int Winner, IReadOnlyList<FaultKind> Faults, st
 public sealed record RelayExchange(int Player, IReadOnlyList<string> Input, IReadOnlyList<string> Output);
 
 /// <summary>
-/// Fait jouer deux bots avec un moteur (« referee ») existant, au protocole de
-/// <c>cg-brutaltester</c> (mode historique) : le moteur écrit <c>###Input p</c> suivi des
-/// lignes destinées au joueur p, <c>###Output p n</c> pour réclamer n lignes de réponse,
-/// et <c>###End gagnant perdant</c> à la fin. Ce programme ne simule rien : il relaie,
-/// et il applique les limites de temps que le moteur n'applique pas.
+/// Plays two bots with an existing engine ("referee"), with the protocol of
+/// <c>cg-brutaltester</c> (legacy mode): the engine writes <c>###Input p</c> followed by the
+/// lines for player p, <c>###Output p n</c> to ask for n lines of answer,
+/// and <c>###End winner loser</c> at the end. This program simulates nothing: it relays,
+/// and it applies the time limits the engine does not apply.
 /// </summary>
 public sealed class RefereeGame(string refereeCommand)
 {
     /// <param name="relay">Keep every turn in <see cref="MatchResult.Relay"/>, for the loss analysis.</param>
-    /// <param name="map">Play this map (checkpoints in order) instead of one drawn from <paramref name="seed"/>: the engine's « ###Validate » start, used to replay a real game.</param>
+    /// <param name="map">Play this map (checkpoints in order) instead of one drawn from <paramref name="seed"/>: the engine's "###Validate" start, used to replay a real game.</param>
     public async Task<MatchResult> PlayAsync(
         IReadOnlyList<IBotConnection> bots, long seed, TurnLimits limits, CancellationToken ct, bool relay = false, IReadOnlyList<(int X, int Y)>? map = null)
     {
@@ -61,7 +61,7 @@ public sealed class RefereeGame(string refereeCommand)
             info.ArgumentList.Add(arg);
         }
 
-        using var referee = Process.Start(info) ?? throw new InvalidOperationException($"Moteur introuvable : {parts[0]}");
+        using var referee = Process.Start(info) ?? throw new InvalidOperationException($"Engine not found: {parts[0]}");
         var errors = new List<string>();
         referee.ErrorDataReceived += (_, e) =>
         {
@@ -110,12 +110,12 @@ public sealed class RefereeGame(string refereeCommand)
         while (true)
         {
             var line = await referee.StandardOutput.ReadLineAsync(ct)
-                       ?? throw new InvalidOperationException("Le moteur s'est arrêté sans annoncer de fin de partie.");
+                       ?? throw new InvalidOperationException("The engine stopped without announcing the end of the game.");
             if (!line.StartsWith("###", StringComparison.Ordinal))
             {
                 if (target < 0)
                 {
-                    throw new InvalidOperationException($"Ligne du moteur hors d'un bloc ###Input : « {line} »");
+                    throw new InvalidOperationException($"Engine line outside an ###Input block: \"{line}\"");
                 }
 
                 pending[target].Add(line);
@@ -146,7 +146,7 @@ public sealed class RefereeGame(string refereeCommand)
                         if (reply is null)
                         {
                             faults[player] = FaultKind.Timeout;
-                            return new MatchResult(1 - player, faults, $"joueur {player} : pas de réponse à temps");
+                            return new MatchResult(1 - player, faults, $"player {player}: no answer in time");
                         }
 
                         replies.Add(reply);
@@ -163,14 +163,14 @@ public sealed class RefereeGame(string refereeCommand)
                     break;
 
                 case "###End":
-                    // « ###End gagnant perdant » ; deux joueurs à égalité partagent un rang : « ###End 01 ».
+                    // "###End winner loser"; two players on a draw share a rank: "###End 01".
                     if (words.Length < 3)
                     {
-                        return new MatchResult(-1, faults, "égalité");
+                        return new MatchResult(-1, faults, "draw");
                     }
 
                     var winner = Player(words, 1);
-                    // Le moteur signale une sortie invalide sur sa sortie d'erreur, juste avant de s'arrêter.
+                    // The engine reports an invalid output on its error output, just before stopping.
                     await referee.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(2), ct).ContinueWith(_ => { }, CancellationToken.None);
                     bool invalid;
                     lock (errors)
@@ -184,10 +184,10 @@ public sealed class RefereeGame(string refereeCommand)
                     }
 
                     faults[1 - winner] = FaultKind.InvalidOutput;
-                    return new MatchResult(winner, faults, $"joueur {1 - winner} : sortie invalide");
+                    return new MatchResult(winner, faults, $"player {1 - winner}: invalid output");
 
                 default:
-                    throw new InvalidOperationException($"Commande du moteur inconnue : « {line} »");
+                    throw new InvalidOperationException($"Unknown engine command: \"{line}\"");
             }
         }
     }
@@ -195,5 +195,5 @@ public sealed class RefereeGame(string refereeCommand)
     private static int Player(string[] words, int index) =>
         words.Length > index && int.TryParse(words[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out var p) && p is 0 or 1
             ? p
-            : throw new InvalidOperationException($"Numéro de joueur illisible : « {string.Join(' ', words)} »");
+            : throw new InvalidOperationException($"Unreadable player number: \"{string.Join(' ', words)}\"");
 }

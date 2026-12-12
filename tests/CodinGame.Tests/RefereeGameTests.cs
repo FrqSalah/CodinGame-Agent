@@ -3,8 +3,8 @@ using CodinGame.Core.Arena;
 namespace CodinGame.Tests;
 
 /// <summary>
-/// Parties réelles : le moteur (csbref) et le bot de départ compilé par g++. Ces tests
-/// tournent là où les deux sont installés (CI, conteneur) et sont ignorés ailleurs.
+/// Real games: the engine (csbref) and the starting bot built by g++. These tests
+/// run where both are installed (CI, container) and are skipped elsewhere.
 /// </summary>
 public class RefereeGameTests
 {
@@ -137,7 +137,7 @@ public class RefereeGameTests
 
     private static async Task<string> BuildSeedBotAsync()
     {
-        Assert.SkipWhen(Referee is null || Compiler is null, "csbref ou g++ absent : test réservé à la CI et au conteneur");
+        Assert.SkipWhen(Referee is null || Compiler is null, "csbref or g++ missing: test for the CI and the container only");
         var source = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "pipelines", "mad-pod-racing", "bot", "Bot.cpp"));
         var cache = Path.Combine(Path.GetTempPath(), "farm-tests-bots");
         var build = await new BotBuilder(cache, "g++ -std=c++20 -O2 -o {sortie} {source}", "Bot.cpp").BuildAsync(source, CancellationToken.None);

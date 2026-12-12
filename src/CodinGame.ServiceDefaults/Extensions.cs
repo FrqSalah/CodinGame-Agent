@@ -7,13 +7,13 @@ using OpenTelemetry.Trace;
 namespace Microsoft.Extensions.Hosting;
 
 /// <summary>
-/// Télémétrie commune : journaux, traces et métriques envoyés au dashboard Aspire
-/// par OTLP. Sans <c>OTEL_EXPORTER_OTLP_ENDPOINT</c>, rien n'est exporté et les
-/// journaux restent sur la console.
+/// Shared telemetry: logs, traces and metrics sent to the Aspire dashboard
+/// over OTLP. Without <c>OTEL_EXPORTER_OTLP_ENDPOINT</c>, nothing is exported and the
+/// logs stay on the console.
 /// </summary>
 public static class Extensions
 {
-    /// <summary>Préfixe des sources de traces et des compteurs de l'application.</summary>
+    /// <summary>Prefix of the application's trace sources and meters.</summary>
     public const string TelemetryPrefix = "CodinGame.*";
 
     public static IHostApplicationBuilder AddServiceDefaults(this IHostApplicationBuilder builder)

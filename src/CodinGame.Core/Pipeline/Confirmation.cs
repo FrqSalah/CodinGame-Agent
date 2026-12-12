@@ -3,15 +3,15 @@ using CodinGame.Core.Data;
 namespace CodinGame.Core.Pipeline;
 
 /// <summary>
-/// Confirmation sur CodinGame contre de vrais joueurs : choix des adversaires (une règle fixe, pas
-/// une IA) et comparaison du candidat au champion, partie par partie, sur les mêmes circuits.
+/// Confirmation on CodinGame against real players: choice of the opponents (a fixed rule, not
+/// an AI) and comparison of the candidate with the champion, game by game, on the same tracks.
 /// </summary>
 public static class Confirmation
 {
     /// <summary>
-    /// Choisit <paramref name="count"/> joueurs classés au-dessus de nous, au plus à
-    /// <paramref name="span"/> rangs, répartis régulièrement sur cet écart. S'il en manque (nous sommes
-    /// presque premiers), les plus proches en dessous complètent.
+    /// Picks <paramref name="count"/> players ranked above us, at most
+    /// <paramref name="span"/> ranks above, spread evenly over that span. If some are missing (we are
+    /// nearly first), the closest ones below fill in.
     /// </summary>
     public static IReadOnlyList<string> PickOpponents(IReadOnlyList<(string AgentId, int Rank)> players, int myRank, int count, int span)
     {
@@ -28,8 +28,8 @@ public static class Confirmation
     }
 
     /// <summary>
-    /// Compare les parties jouées sur les mêmes circuits contre les mêmes adversaires : parties que
-    /// seul le candidat gagne (plus), que seul le champion gagne (moins), et victoires de chacun.
+    /// Compares the games played on the same tracks against the same opponents: games that
+    /// only the candidate wins (plus), that only the champion wins (minus), and wins of each.
     /// </summary>
     public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(
         IReadOnlyList<ApiGameEntry> champion, IReadOnlyList<ApiGameEntry> candidate)

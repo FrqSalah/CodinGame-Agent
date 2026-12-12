@@ -20,7 +20,7 @@ public class ConfigTests : IDisposable
 
         Assert.Equal("mad-pod-racing", cfg.Jeu);
         Assert.True(File.Exists(DataPath));
-        Assert.Contains(notes, n => n.Contains("créée"));
+        Assert.Contains(notes, n => n.Contains("created"));
     }
 
     [Fact]

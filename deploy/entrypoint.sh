@@ -1,7 +1,7 @@
 #!/bin/bash
-# Démarre la session de l'agent (bus D-Bus + trousseau, où Antigravity range sa connexion),
-# puis la ferme. Le trousseau vit dans /home/agent, monté depuis le VPS : il survit aux
-# redéploiements. Son mot de passe ne protège rien de plus que les droits du dossier.
+# Starts the agent's session (D-Bus bus + keyring, where Antigravity keeps its login),
+# then the farm. The keyring lives in /home/agent, mounted from the VPS: it survives
+# redeployments. Its password protects nothing more than the folder's permissions.
 set -euo pipefail
 
 as_agent() {

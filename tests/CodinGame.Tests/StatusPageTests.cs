@@ -12,8 +12,8 @@ public class StatusPageTests
         rankings,
         [new ChampionEntry(1, "abcdef0123456789", 113, Now.AddHours(-8))],
         [
-            new TrialSummary(120, Now.AddHours(-2).ToString("O"), "JETE", "pas d'amélioration", "Idée <script>alert(1)</script>", 55, 74, 0, "p", "c"),
-            new TrialSummary(121, Now.AddHours(-1).ToString("O"), "ECHEC_AGENT", "penseur : réponse coupée", null, 0, 0, 0, "p", "c"),
+            new TrialSummary(120, Now.AddHours(-2).ToString("O"), "JETE", "no measured improvement", "Idea <script>alert(1)</script>", 55, 74, 0, "p", "c"),
+            new TrialSummary(121, Now.AddHours(-1).ToString("O"), "ECHEC_AGENT", "thinker: answer cut off", null, 0, 0, 0, "p", "c"),
         ],
         (122, Now.AddMinutes(-5), null),
         [("bot353", 39, 40)],
@@ -35,10 +35,10 @@ public class StatusPageTests
         Assert.Contains("169", html);
         Assert.Contains("▲ 897 places", html);
         Assert.Contains("<svg", html);
-        Assert.Contains("penseur : réponse coupée", html);
+        Assert.Contains("thinker: answer cut off", html);
         Assert.DoesNotContain("<script>", html);
         Assert.Contains("&lt;script&gt;", html);
-        Assert.Contains("Essai <b>#122</b> en cours", html);
+        Assert.Contains("Trial <b>#122</b> running", html);
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public class StatusPageTests
     {
         var html = StatusPage.Render(Data([new RankingEntry(Now.AddHours(-34), 124, 236_701, 39.42, "Legend", 124, 2263, 100)]));
 
-        Assert.Contains("Classement non relevé depuis 34 h 00", html);
-        Assert.DoesNotContain("Dernier relevé il y a", html);
+        Assert.Contains("Ranking not read for 34 h 00", html);
+        Assert.DoesNotContain("Last reading", html);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public class StatusPageTests
             new RankingEntry(Now, 105, 236_714, 40.6, "Legend", 105, 2297, 100),
         ]));
 
-        Assert.Contains("Meilleur rang</div><div class=\"value\">102</div>", html);
-        Assert.Contains("actuel à 3 places", html);
+        Assert.Contains("Best rank</div><div class=\"value\">102</div>", html);
+        Assert.Contains("now 3 places below", html);
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public class StatusPageTests
             new RankingEntry(Now, 103, 236_714, 40.67, "Legend", 103, 2297, 100),
         ]));
 
-        Assert.Contains("Meilleur rang</div><div class=\"value\">103</div>", html);
-        Assert.Contains("record actuel", html);
+        Assert.Contains("Best rank</div><div class=\"value\">103</div>", html);
+        Assert.Contains("current record", html);
     }
 
     [Fact]
@@ -86,11 +86,11 @@ public class StatusPageTests
         var none = StatusPage.Render(data with { Losses = new(0, 0, 0, []), RealGames24h = 0 });
         var recent = StatusPage.Render(data with { Losses = new(40, 28, 12, []), RealGames24h = 31 });
 
-        Assert.Contains("Pourquoi on perd", html);
-        Assert.Contains("Bataille de blocage perdue</td><td class='num'>9 · 75 %", html);
-        Assert.Contains("la ferme rejoue ses parties classées", none);
-        Assert.Contains("<span class='down'>Aucune vraie partie mesurée depuis 24 h.</span>", none);
-        Assert.Contains("31 vraies parties rejouées et mesurées ces dernières 24 h", recent);
+        Assert.Contains("Why we lose", html);
+        Assert.Contains("Blocking battle lost</td><td class='num'>9 · 75%", html);
+        Assert.Contains("the farm replays its ranked games", none);
+        Assert.Contains("<span class='down'>No real game measured for 24 h.</span>", none);
+        Assert.Contains("31 real games replayed and measured in the last 24 h", recent);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class StatusPageTests
     {
         var html = StatusPage.Render(Data([]));
 
-        Assert.Contains("Aucun relevé encore", html);
+        Assert.Contains("No reading yet", html);
         Assert.DoesNotContain("<svg", html);
     }
 
@@ -109,11 +109,11 @@ public class StatusPageTests
         var data = Data([]);
         var refused = StatusPage.Render(data with
         {
-            Trials = [.. data.Trials, new TrialSummary(122, Now.AddMinutes(-30).ToString("O"), "NOTE_REFUSEE", "note du penseur refusée deux fois : there is no IDEA: line", null, 0, 0, 0, "p", "c")],
+            Trials = [.. data.Trials, new TrialSummary(122, Now.AddMinutes(-30).ToString("O"), "NOTE_REFUSEE", "thinker's note refused twice: there is no IDEA: line", null, 0, 0, 0, "p", "c")],
         });
 
-        Assert.DoesNotContain("note(s) du penseur refusée(s)", clean);
-        Assert.Contains("<span class='down'>1 note(s) du penseur refusée(s)</span>", refused);
+        Assert.DoesNotContain("thinker note(s) refused", clean);
+        Assert.Contains("<span class='down'>1 thinker note(s) refused</span>", refused);
         Assert.Contains("<span class=\"badge failed\">NOTE_REFUSEE</span>", refused);
     }
 }

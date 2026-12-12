@@ -8,23 +8,23 @@ namespace CodinGame.Tests;
 public class FallbackTests
 {
     [Theory]
-    [InlineData("statut ERROR : Quota exceeded for this model, try again later", true)]
-    [InlineData("statut ERROR : 429 Too Many Requests", true)]
-    [InlineData("statut ERROR : RESOURCE_EXHAUSTED", true)]
-    [InlineData("statut ERROR : model is currently unavailable", true)]
-    [InlineData("statut ERROR : Your previous response was cut off because it exceeded the output token limit", false)]
-    [InlineData("action refusée par Antigravity (read_file) : il manque une règle d'autorisation", false)]
-    [InlineData("durée maximale dépassée (20 min) : processus arrêté", false)]
+    [InlineData("status ERROR: Quota exceeded for this model, try again later", true)]
+    [InlineData("status ERROR: 429 Too Many Requests", true)]
+    [InlineData("status ERROR: RESOURCE_EXHAUSTED", true)]
+    [InlineData("status ERROR: model is currently unavailable", true)]
+    [InlineData("status ERROR: Your previous response was cut off because it exceeded the output token limit", false)]
+    [InlineData("action refused by Antigravity (read_file): a permission rule is missing", false)]
+    [InlineData("time limit exceeded (20 min): process stopped", false)]
     [InlineData(null, false)]
     public void Only_limits_and_unavailability_move_to_the_next_model(string? error, bool exhausted) =>
         Assert.Equal(exhausted, FallbackAgentRunner.IsExhausted(error));
 
     [Theory]
-    [InlineData("statut ERROR : Your previous response was cut off because it exceeded the output token limit Please continue", true)]
-    [InlineData("statut ERROR : print timeout after 20m0s with the turn still in progress; the response is partial", true)]
-    [InlineData("durée maximale dépassée (20 min) : processus arrêté", true)]
-    [InlineData("statut ERROR : Quota exceeded for this model, try again later", false)]
-    [InlineData("action refusée par Antigravity (read_file) : il manque une règle d'autorisation", false)]
+    [InlineData("status ERROR: Your previous response was cut off because it exceeded the output token limit Please continue", true)]
+    [InlineData("status ERROR: print timeout after 20m0s with the turn still in progress; the response is partial", true)]
+    [InlineData("time limit exceeded (20 min): process stopped", true)]
+    [InlineData("status ERROR: Quota exceeded for this model, try again later", false)]
+    [InlineData("action refused by Antigravity (read_file): a permission rule is missing", false)]
     [InlineData(null, false)]
     public void An_unfinished_answer_is_retried_with_the_next_model_without_blocking(string? error, bool overrun)
     {
@@ -43,7 +43,7 @@ public class FallbackTests
         Assert.Equal(["fort", "moyen", "faible"], role.Chain());
     }
 
-    private const string CutOff = "statut ERROR : Your previous response was cut off because it exceeded the output token limit";
+    private const string CutOff = "status ERROR: Your previous response was cut off because it exceeded the output token limit";
 
     [Fact]
     public async Task A_cut_answer_is_asked_again_of_the_same_model_first()
@@ -69,7 +69,7 @@ public class FallbackTests
         Assert.Equal(["fort", "fort", "moyen"], inner.Models);
     }
 
-    private const string ProviderError = "OpenRouter 200 (unavailable, provider error) : Upstream error from Reka: Something wrong happened";
+    private const string ProviderError = "OpenRouter 200 (unavailable, provider error): Upstream error from Reka: Something wrong happened";
 
     [Fact]
     public async Task A_provider_error_is_asked_again_of_the_same_model_first()
@@ -103,7 +103,7 @@ public class FallbackTests
     public async Task An_OpenRouter_model_is_tried_though_Antigravity_does_not_offer_it()
     {
         // 2026-12-04: Antigravity offered Hydrogen only, at its quota; the older models had left its list.
-        var inner = new ScriptedRunner(Failed("statut ERROR : Individual quota reached. Please upgrade your subscription"), Done())
+        var inner = new ScriptedRunner(Failed("status ERROR: Individual quota reached. Please upgrade your subscription"), Done())
         {
             Offered = ["fort"],
         };

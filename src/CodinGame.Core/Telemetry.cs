@@ -4,8 +4,8 @@ using System.Diagnostics.Metrics;
 namespace CodinGame.Core;
 
 /// <summary>
-/// Traces et métriques de la ferme, affichées par le dashboard Aspire.
-/// Les noms commencent par « CodinGame. » pour être captés par les ServiceDefaults.
+/// Traces and metrics of the farm, shown by the Aspire dashboard.
+/// Names start with "CodinGame." so that the ServiceDefaults pick them up.
 /// </summary>
 public static class Telemetry
 {
@@ -15,19 +15,19 @@ public static class Telemetry
     public static readonly Meter Meter = new(Name);
 
     public static readonly Counter<long> LocalGames =
-        Meter.CreateCounter<long>("farm.parties.locales", description: "Parties jouées dans le simulateur");
+        Meter.CreateCounter<long>("farm.parties.locales", description: "Games played in the simulator");
 
     public static readonly Counter<long> ApiGames =
-        Meter.CreateCounter<long>("farm.parties.api", description: "Parties de test jouées sur CodinGame");
+        Meter.CreateCounter<long>("farm.parties.api", description: "Test games played on CodinGame");
 
     public static readonly Counter<long> Trials =
-        Meter.CreateCounter<long>("farm.essais", description: "Essais terminés, par verdict");
+        Meter.CreateCounter<long>("farm.essais", description: "Trials ended, by verdict");
 
     public static readonly Counter<long> AgentTokens =
-        Meter.CreateCounter<long>("farm.agent.tokens", description: "Tokens consommés par les agents, par rôle");
+        Meter.CreateCounter<long>("farm.agent.tokens", description: "Tokens used by the agents, by role");
 
     public static readonly Histogram<double> AgentSeconds =
-        Meter.CreateHistogram<double>("farm.agent.duree", unit: "s", description: "Durée d'un appel d'agent");
+        Meter.CreateHistogram<double>("farm.agent.duree", unit: "s", description: "Duration of an agent call");
 
     private static long _apiTestGamesLeft = -1;
     private static long _championWins;
@@ -39,18 +39,18 @@ public static class Telemetry
     {
         Meter.CreateObservableGauge("farm.api.parties_restantes",
             () => Interlocked.Read(ref _apiTestGamesLeft),
-            description: "Parties de test CodinGame restantes sur la fenêtre la plus contraignante");
+            description: "CodinGame test games left in the tightest window");
         Meter.CreateObservableGauge("farm.champion.victoires_contre_boss",
             () => Interlocked.Read(ref _championGames) == 0
                 ? 0.0
                 : (double)Interlocked.Read(ref _championWins) / Interlocked.Read(ref _championGames),
-            description: "Taux de victoire du champion contre le boss, sur CodinGame");
+            description: "Win rate of the champion against the boss, on CodinGame");
         Meter.CreateObservableGauge("farm.champion.victoires_banc",
             () => Volatile.Read(ref _benchWinRate),
-            description: "Taux de victoire du champion contre les adversaires extérieurs (-1 = pas encore mesuré)");
+            description: "Win rate of the champion against the outside opponents (-1 = not measured yet)");
         Meter.CreateObservableGauge("farm.essai.numero",
             () => Interlocked.Read(ref _trialNumber),
-            description: "Numéro du dernier essai lancé");
+            description: "Number of the latest trial started");
     }
 
     public static void SetApiTestGamesLeft(long value) => Interlocked.Exchange(ref _apiTestGamesLeft, value);

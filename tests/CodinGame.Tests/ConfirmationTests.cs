@@ -66,8 +66,8 @@ public class TestGameQuotaTests
 
     [Theory]
     [InlineData(3, 4, false)]   // trial 202: better over 2,804 local games, one game apart on CodinGame
-    [InlineData(1, 6, false)]   // 6 % by chance: still not proven
-    [InlineData(0, 5, true)]    // 3 % by chance
+    [InlineData(1, 6, false)]   // 6% by chance: still not proven
+    [InlineData(0, 5, true)]    // 3% by chance
     [InlineData(1, 7, true)]
     [InlineData(4, 3, false)]
     [InlineData(0, 0, false)]

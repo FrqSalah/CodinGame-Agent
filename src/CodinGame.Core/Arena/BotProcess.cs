@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace CodinGame.Core.Arena;
 
-/// <summary>Un bot compilé, lancé comme processus et piloté par son entrée et sa sortie standard.</summary>
+/// <summary>A built bot, run as a process and driven through its standard input and output.</summary>
 public sealed class BotProcess : IBotConnection, IAsyncDisposable
 {
     private readonly Process _process;
@@ -11,9 +11,9 @@ public sealed class BotProcess : IBotConnection, IAsyncDisposable
     private BotProcess(Process process) => _process = process;
 
     /// <summary>
-    /// Lance un bot. Avec <c>FARM_BOT_USER</c>, il tourne sous cet utilisateur sans droits et sans
-    /// l'environnement de la ferme : un bot (écrit par un agent ou venu d'ailleurs) ne peut ni lire
-    /// le token CodinGame ni la connexion d'Antigravity.
+    /// Starts a bot. With <c>FARM_BOT_USER</c>, it runs as that user, without rights and without
+    /// the farm's environment: a bot (written by an agent or from elsewhere) can read neither
+    /// the CodinGame token nor Antigravity's login.
     /// </summary>
     public static BotProcess Start(string executable)
     {
@@ -59,13 +59,13 @@ public sealed class BotProcess : IBotConnection, IAsyncDisposable
         }
         catch (IOException)
         {
-            // Le bot s'est arrêté : la lecture suivante le constatera.
+            // The bot stopped: the next read will see it.
         }
     }
 
     public async Task<string?> ReadLineAsync(TimeSpan timeout, CancellationToken ct)
     {
-        // Une lecture qui a expiré reste en cours : on la reprend plutôt que d'en lancer une seconde.
+        // A read that timed out is still running: take it up again rather than start a second one.
         _pendingRead ??= _process.StandardOutput.ReadLineAsync(ct).AsTask();
         var finished = await Task.WhenAny(_pendingRead, Task.Delay(timeout, ct));
         if (finished != _pendingRead)
@@ -90,7 +90,7 @@ public sealed class BotProcess : IBotConnection, IAsyncDisposable
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception)
         {
-            // Déjà terminé ou impossible à tuer : rien de plus à faire.
+            // Already ended or impossible to kill: nothing more to do.
         }
 
         _process.Dispose();

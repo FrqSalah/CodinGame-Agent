@@ -1,6 +1,6 @@
-// Bot de sortie de Silver — Mad Pod Racing, un pod par joueur.
-// Il ne sert qu'à franchir le boss Silver : au-delà, la pipeline prend le relais en Gold.
-// Entrée par tour : x y nextX nextY dist angle / oppX oppY. Sortie : x y poussée|BOOST|SHIELD.
+// Bot to leave Silver — Mad Pod Racing, one pod per player.
+// It only serves to beat the Silver boss: beyond that, the pipeline takes over in Gold.
+// Input per turn: x y nextX nextY dist angle / oppX oppY. Output: x y thrust|BOOST|SHIELD.
 #pragma GCC optimize("O2")
 #include <bits/stdc++.h>
 using namespace std;
@@ -17,9 +17,9 @@ static double deg(double r) { return r * 180.0 / M_PI; }
 static double wrap(double a) { return fmod(a + 540.0, 360.0) - 180.0; }
 
 int main() {
-    vector<Vec> cps;  // checkpoints, découverts pendant le premier tour de circuit
+    vector<Vec> cps;  // checkpoints, found during the first lap
     bool circuitKnown = false, boostUsed = false, first = true;
-    int longest = -1;  // checkpoint qui termine la plus longue ligne droite
+    int longest = -1;  // checkpoint that ends the longest straight line
     Vec prev, oppPrev;
 
     while (true) {
@@ -38,15 +38,15 @@ int main() {
             } else cps.push_back(cp);
         }
 
-        Vec v = first ? Vec{} : (me - prev) * 0.85;   // vitesse au début de ce tour
+        Vec v = first ? Vec{} : (me - prev) * 0.85;   // speed at the start of this turn
         Vec vo = first ? Vec{} : (opp - oppPrev) * 0.85;
         prev = me, oppPrev = opp;
 
-        // Orientation du pod, déduite de l'angle relatif donné par le jeu.
+        // Facing of the pod, deduced from the relative angle the game gives.
         double facing = deg(atan2(cp.y - me.y, cp.x - me.x)) - angle;
         auto turnTo = [&](Vec t) { return wrap(deg(atan2(t.y - me.y, t.x - me.x)) - facing); };
 
-        // Viser le checkpoint en compensant la dérive ; enchaîner le suivant si l'élan suffit.
+        // Aim at the checkpoint, making up for the drift; carry on to the next one if the momentum is enough.
         Vec target = cp - v * 3.0;
         int idx = -1;
         if (circuitKnown)
@@ -59,7 +59,7 @@ int main() {
         double turn = first ? 0 : turnTo(target);
         double a = fabs(turn);
         int thrust = a >= 90 ? 0 : a < 20 ? 100 : (int)(100 * cos((a - 20) * M_PI / 140));
-        if (target.x != cp.x - v.x * 3.0 || target.y != cp.y - v.y * 3.0) thrust = min(thrust, 60);  // virage anticipé
+        if (target.x != cp.x - v.x * 3.0 || target.y != cp.y - v.y * 3.0) thrust = min(thrust, 60);  // early turn
         thrust = clamp(thrust, 0, 100);
 
         string cmd = to_string(thrust);

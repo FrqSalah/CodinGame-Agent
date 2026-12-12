@@ -1,6 +1,6 @@
 # CodinGame Agent — Mad Pod Racing pipeline
 
-> **Status**: in production · **Last updated**: 2026-12-05
+> **Status**: in production · **Last updated**: 2026-12-08
 
 An autonomous loop that improves a CodinGame bot (Mad Pod Racing): Antigravity proposes and
 codes, an existing game engine plays candidate against champion, a statistical test decides,
@@ -13,9 +13,9 @@ robostac/coders-strike-back-referee (MIT, Go), pinned to a commit in the `Docker
 ## Read before any change
 
 **[`.Agent/PIPELINE_SPEC.md`](.Agent/PIPELINE_SPEC.md)** describes what is built, the decisions
-and what remains to be checked. It takes precedence over the other documents in `.Agent/`, most
-of which describe a larger design that was set aside. [`README.md`](README.md) is the public
-overview.
+and what remains to be checked. The documents of the first, larger design were removed on
+2026-12-08 (git history keeps them); the rules from them that still apply are in its §13.
+[`README.md`](README.md) is the public overview.
 
 ## Principles
 
@@ -51,9 +51,11 @@ overview.
 8. **Never `git reset --hard`**, in code or in deployment.
 9. **Pushing to `main` deploys** to the VPS (after the CI) and interrupts the running trial. Only
    push tested code, and group pushes.
-10. **Everything pushed is in English** (code comments, documents, commit messages). The
-    repository is public: never push the VPS address, the Tailscale network name, domain names,
-    the user's nickname or e-mail.
+10. **Everything pushed is in English** (code comments, documents, commit messages, log
+    messages, errors, the status page, scripts). Only names stay French: config keys, database
+    tables and columns, file names and CLI commands (user's choice, 2026-12-08, so nothing on the
+    VPS needs a migration). The repository is public: never push the VPS address, the Tailscale
+    network name, domain names, the user's nickname or e-mail.
 
 Documents: relative links, no LaTeX, every file dated and with a status.
 

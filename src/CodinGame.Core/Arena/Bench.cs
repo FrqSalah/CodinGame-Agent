@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CodinGame.Core.Arena;
 
-/// <summary>Une situation du banc : un adversaire extérieur, un circuit (graine) et une place.</summary>
+/// <summary>A bench case: an outside opponent, a track (seed) and a seat.</summary>
 public sealed record BenchCase(string Opponent, long Seed, int Seat);
 
 /// <summary>
@@ -17,7 +17,7 @@ public sealed class Bench(RefereeGame game, ArenaSettings arena, ILogger log)
     public static IReadOnlyList<BenchCase> Cases(IEnumerable<string> opponents, int gamesPerOpponent) =>
         opponents.SelectMany(o => Enumerable.Range(0, gamesPerOpponent).Select(k => new BenchCase(o, (k / 2) + 1L, k % 2))).ToList();
 
-    /// <summary>Joue les situations qui manquent pour ce bot. <paramref name="known"/> donne celles déjà au journal.</summary>
+    /// <summary>Plays the cases missing for this bot. <paramref name="known"/> gives those already in the journal.</summary>
     public async Task PlayAsync(
         string botExe,
         IReadOnlyDictionary<string, string> opponentExes,
@@ -29,7 +29,7 @@ public sealed class Bench(RefereeGame game, ArenaSettings arena, ILogger log)
         var limits = arena.Limits();
         using var slots = new SemaphoreSlim(arena.Parallele);
         var todo = cases.Where(c => !known.ContainsKey(c)).ToList();
-        log.LogInformation("Banc : {N} partie(s) à jouer ({Deja} déjà connues)", todo.Count, cases.Count - todo.Count);
+        log.LogInformation("Bench: {N} game(s) to play ({Deja} already known)", todo.Count, cases.Count - todo.Count);
 
         await Task.WhenAll(todo.Select(async c =>
         {
@@ -51,8 +51,8 @@ public sealed class Bench(RefereeGame game, ArenaSettings arena, ILogger log)
     }
 
     /// <summary>
-    /// Compare deux bots situation par situation : <c>Plus</c> compte les situations gagnées par le
-    /// candidat et perdues par le champion, <c>Minus</c> l'inverse.
+    /// Compares two bots case by case: <c>Plus</c> counts the cases won by the
+    /// candidate and lost by the champion, <c>Minus</c> the reverse.
     /// </summary>
     public static (int Plus, int Minus, int CandidateWins, int ChampionWins) Compare(
         IReadOnlyList<BenchCase> cases,
@@ -74,7 +74,7 @@ public sealed class Bench(RefereeGame game, ArenaSettings arena, ILogger log)
     }
 }
 
-/// <summary>Résultats d'une partie, du point de vue du bot mesuré, tels qu'écrits au journal.</summary>
+/// <summary>Results of a game, from the measured bot's side, as written in the journal.</summary>
 public static class Results
 {
     public const string Win = "victoire";
